@@ -4,6 +4,38 @@ describe ConfigLoader do
   subject(:trigger) { described_class.new.process }
 
   describe 'execute' do
+    context 'when upgrading the installation branding' do
+      it 'replaces the upstream name and invalidates its cached value' do
+        create(:installation_config, name: 'INSTALLATION_NAME', value: 'Chatwoot')
+        create(:installation_config, name: 'BRAND_NAME', value: 'Chatwoot')
+        expect(GlobalConfig.get_value('INSTALLATION_NAME')).to eq('Chatwoot')
+
+        trigger
+
+        expect(GlobalConfig.get_value('INSTALLATION_NAME')).to eq('Anura Connect')
+        expect(GlobalConfig.get_value('BRAND_NAME')).to eq('Anura Connect')
+      end
+
+      it 'preserves custom branding and unrelated settings' do
+        create(:installation_config, name: 'INSTALLATION_NAME', value: 'Custom Support')
+        create(:installation_config, name: 'BRAND_NAME', value: 'Custom Brand')
+        create(:installation_config, name: 'DISPLAY_MANIFEST', value: false)
+
+        trigger
+
+        expect(GlobalConfig.get_value('INSTALLATION_NAME')).to eq('Custom Support')
+        expect(GlobalConfig.get_value('BRAND_NAME')).to eq('Custom Brand')
+        expect(GlobalConfig.get_value('DISPLAY_MANIFEST')).to be(false)
+      end
+
+      it 'does not rewrite the branding on subsequent prepares' do
+        trigger
+        config = InstallationConfig.find_by!(name: 'INSTALLATION_NAME')
+
+        expect { described_class.new.process }.not_to(change { config.reload.updated_at })
+      end
+    end
+
     context 'when called with default options' do
       it 'creates installation configs' do
         expect(InstallationConfig.count).to eq(0)
