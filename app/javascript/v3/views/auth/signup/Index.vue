@@ -15,7 +15,7 @@ const props = defineProps({
 });
 
 const store = useStore();
-const { replaceInstallationName, installationDisplayName } = useBranding();
+const { replaceInstallationName } = useBranding();
 
 const isLoading = ref(false);
 const globalConfig = computed(() => store.getters['globalConfig/get']);
@@ -58,13 +58,13 @@ const resizeContainers = () => {
           <div class="mb-6">
             <img
               :src="globalConfig.logo"
-              :alt="installationDisplayName"
+              :alt="globalConfig.installationName"
               class="block w-auto h-7 dark:hidden"
             />
             <img
               v-if="globalConfig.logoDark"
               :src="globalConfig.logoDark"
-              :alt="installationDisplayName"
+              :alt="globalConfig.installationName"
               class="hidden w-auto h-7 dark:block"
             />
             <h2 class="mt-6 text-2xl font-semibold text-n-slate-12">

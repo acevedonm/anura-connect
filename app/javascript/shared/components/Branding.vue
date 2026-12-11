@@ -64,7 +64,7 @@ export default {
     >
       <img
         class="ltr:mr-1 rtl:ml-1 max-w-3 max-h-3"
-        :alt="replaceInstallationName(globalConfig.brandName)"
+        :alt="globalConfig.brandName"
         :src="globalConfig.logoThumbnail"
       />
       <span>
