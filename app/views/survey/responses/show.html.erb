@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
   <head>
-    <title><%= @global_config['INSTALLATION_NAME'] %></title>
+    <title><%= brand_display_name(@global_config['INSTALLATION_NAME']) %></title>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
     <script>
       window.globalConfig = <%= raw @global_config.to_json %>

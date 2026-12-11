@@ -1,39 +1,45 @@
-# Anura Connect branding
+# Anura Connect visual branding
 
 Tracking: [AC-017](https://trello.com/c/tMFYaiKO).
 
-The fork uses Anura Connect as its installation and widget/email brand name.
-The existing branding configuration and `useBranding` composable remain the
-source of truth; API identifiers, integrations, upstream attribution and legal
-links are not renamed.
+This change renders the default Chatwoot name as Anura Connect in the web UI.
+`useBranding` supplies a display name for Vue text and image labels;
+`BrandingHelper` does the same for Rails-rendered titles and web footers.
+Custom installation names are preserved.
+
+## Configuration boundary
+
+`config/installation_config.yml`, `ConfigLoader`, global-config store values,
+and all Enterprise files remain unchanged from main. There is no database
+backfill, configuration write, or change to feature flags. Existing databases
+display the new name without preparing or rewriting installation settings.
+
+The stored names must remain independent from their display labels:
+
+- INSTALLATION_NAME is also used by signup, email-provider selection and
+  custom-branding predicates. Those consumers retain the original value.
+- BRAND_NAME is used by LeadSquared activity names and field identifiers.
+  Those integration values, mailers and API payloads are unchanged.
 
 ## Assets
 
-The original transparent 512 × 512 PNG is stored at
-`public/brand-assets/anura-connect.png`, from the
+`public/brand-assets/anura-connect.png` is the original transparent PNG from the
 [official Drive asset](https://drive.google.com/file/d/1BBUhZzreW4xmymAUu61omPkfavv4dICq/view).
-The supplied Anura Connect Logotipos folder was empty when these assets were
-prepared. The light/dark SVG lockups embed the supplied isotipo unchanged next
-to the text “Anura Connect”; the thumbnail embeds only the isotipo. The PNG
-browser/mobile icons are resized copies; notification favicons retain a red
-badge. Existing public paths are retained for compatibility with saved settings.
+The supplied Logotipos folder was empty. Light/dark SVG lockups embed the
+isotipo alongside Anura Connect; the dark variant places the isotipo on a
+white background for contrast. Browser/mobile icons are resized copies.
+Existing asset paths are retained, including notification favicons.
 
-## Deployment and verification
+## Verification and deployment
 
-Run the normal `bundle exec rails db:chatwoot_prepare` deployment step and
-restart the application. ConfigLoader upgrades INSTALLATION_NAME and BRAND_NAME
-only when their stored value is the former default, Chatwoot. Other configured
-names and settings are preserved. Model callbacks invalidate cached values;
-subsequent prepares do not rewrite the names. New databases use Anura Connect
-directly. Enterprise community-plan reconciliation uses the same defaults.
+Build and deploy the web assets normally. Check login, signup, password reset,
+dashboard onboarding, Super Admin, widget, help-center footers, page titles and
+both themes. Verify the raw global configuration still contains Chatwoot while
+visible copy says Anura Connect. Custom configured names must still display as
+configured. Reload without browser cache to refresh icons at their existing
+URLs; an installed PWA may need reinstalling to refresh OS metadata.
 
-Check login, password recovery, the dashboard sidebar, browser tab, installed
-web app, Super Admin, and the widget/email brand label. Check both themes and
-the unread-notification favicon. Reload without browser cache when checking
-icons because their existing URLs are retained. Existing installed web apps
-may need to be reinstalled to refresh operating-system metadata.
-
-Reverting the code restores the old assets but does not revert persisted names.
-If rolling back the brand, restore INSTALLATION_NAME and BRAND_NAME through
-InstallationConfig model updates so cache invalidation still runs. Do not reset
-all installation settings or feature flags.
+No migration or configuration update is introduced by this PR. Reverting it
+restores the previous UI without requiring a database rollback. If an earlier
+iteration was manually deployed and changed stored names, reverting code does
+not undo those pre-existing writes; restore only those known values separately.

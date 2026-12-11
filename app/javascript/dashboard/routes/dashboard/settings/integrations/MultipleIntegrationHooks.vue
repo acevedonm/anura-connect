@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue';
-import { useMapGetter } from 'dashboard/composables/store';
+import { useBranding } from 'shared/composables/useBranding';
 import { useIntegrationHook } from 'dashboard/composables/useIntegrationHook';
 import {
   BaseTable,
@@ -29,7 +29,7 @@ const { integration, isHookTypeInbox, hasConnectedHooks } = useIntegrationHook(
   props.integrationId
 );
 
-const globalConfig = useMapGetter('globalConfig/get');
+const { installationDisplayName } = useBranding();
 const searchQuery = ref('');
 
 const hookHeaders = computed(() => {
@@ -78,7 +78,7 @@ const inboxName = hook => (hook.inbox ? hook.inbox.name : '');
       :description="
         $t(
           `INTEGRATION_APPS.SIDEBAR_DESCRIPTION.${integration.name.toUpperCase()}`,
-          { installationName: globalConfig.installationName }
+          { installationName: installationDisplayName }
         )
       "
       :feature-name="integrationId"

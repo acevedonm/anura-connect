@@ -5,6 +5,7 @@ import { required, email } from '@vuelidate/validators';
 import { useVuelidate } from '@vuelidate/core';
 import { useI18n } from 'vue-i18n';
 import { useAlert } from 'dashboard/composables';
+import { useBranding } from 'shared/composables/useBranding';
 
 // components
 import FormInput from '../../components/Form/Input.vue';
@@ -27,6 +28,7 @@ const props = defineProps({
 });
 
 const store = useStore();
+const { installationDisplayName } = useBranding();
 const { t } = useI18n();
 
 const credentials = ref({
@@ -91,13 +93,13 @@ onMounted(async () => {
     <section class="max-w-5xl mx-auto">
       <img
         :src="globalConfig.logo"
-        :alt="globalConfig.installationName"
+        :alt="installationDisplayName"
         class="block w-auto h-8 mx-auto dark:hidden"
       />
       <img
         v-if="globalConfig.logoDark"
         :src="globalConfig.logoDark"
-        :alt="globalConfig.installationName"
+        :alt="installationDisplayName"
         class="hidden w-auto h-8 mx-auto dark:block"
       />
       <h2 class="mt-6 text-3xl font-medium text-center text-n-slate-12">

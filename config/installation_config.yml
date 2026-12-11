@@ -5,7 +5,6 @@
 #
 # name: the name of the config referenced in the code
 # value: the value of the config
-# previous_value: replace this former default on upgrade, preserving other configured values
 # display_title: the title of the config displayed in the dashboard UI
 # description: the description of the config displayed in the dashboard UI
 # locked: if you don't specify locked attribute in yaml, the default value will be true,
@@ -16,8 +15,7 @@
 
 # ------- Branding Related Config ------- #
 - name: INSTALLATION_NAME
-  value: 'Anura Connect'
-  previous_value: 'Chatwoot'
+  value: 'Chatwoot'
   display_title: 'Installation Name'
   description: 'The installation wide name that would be used in the dashboard, title etc.'
 - name: LOGO_THUMBNAIL
@@ -41,8 +39,7 @@
   display_title: 'Widget Brand URL'
   description: 'The URL that would be used in the widget under the section “Powered By”'
 - name: BRAND_NAME
-  value: 'Anura Connect'
-  previous_value: 'Chatwoot'
+  value: 'Chatwoot'
   display_title: 'Brand Name'
   description: 'The name that would be used in emails and the widget'
 - name: TERMS_URL

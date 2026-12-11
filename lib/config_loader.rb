@@ -47,11 +47,6 @@ class ConfigLoader
 
   def save_general_config(existing, latest)
     if existing
-      if @reconcile_only_new && latest.key?(:previous_value) && existing.value == latest[:previous_value]
-        existing.update!(value: latest[:value])
-        return
-      end
-
       # save config only if reconcile flag is false and existing configs value does not match default value
       save_as_new_config(latest) if !@reconcile_only_new && compare_values(existing, latest)
     else
