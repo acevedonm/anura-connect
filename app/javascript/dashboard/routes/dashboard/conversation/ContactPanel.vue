@@ -14,6 +14,7 @@ import ContactConversations from './ContactConversations.vue';
 import ConversationAction from './ConversationAction.vue';
 import ConversationParticipant from './ConversationParticipant.vue';
 import ContactInfo from './contact/ContactInfo.vue';
+import PrivateNotes from './PrivateNotes.vue';
 import ContactNotes from './contact/ContactNotes.vue';
 import ConversationInfo from './ConversationInfo.vue';
 import CustomAttributes from './customAttributes/CustomAttributes.vue';
@@ -321,6 +322,12 @@ onMounted(() => {
                 :contact-email="contact.email"
               />
             </AccordionItem>
+          </div>
+          <div v-else-if="element.name === 'private_notes'">
+            <PrivateNotes
+              :key="conversationId"
+              :conversation-id="Number(conversationId)"
+            />
           </div>
           <div v-else-if="element.name === 'contact_notes'">
             <AccordionItem

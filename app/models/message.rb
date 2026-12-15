@@ -119,6 +119,16 @@ class Message < ApplicationRecord
   store :external_source_ids, accessors: [:slack], coder: JSON, prefix: :external_source_id
 
   scope :created_since, ->(datetime) { where('created_at > ?', datetime) }
+  scope :private_notes, lambda {
+    # The JSON store can contain a serialized string or a JSON object.
+    raw = Arel::Nodes::InfixOperation.new('#>>', arel_table[:content_attributes], Arel::Nodes.build_quoted('{}'))
+    attributes = Arel::Nodes::NamedFunction.new('jsonb', [raw])
+    deleted = Arel::Nodes::NamedFunction.new('jsonb_extract_path_text', [attributes, Arel::Nodes.build_quoted('deleted')])
+    where(private: true).where.not(message_type: :activity).where(deleted.is_distinct_from('true'))
+  }
+  scope :matching_note_text, lambda { |query|
+    where(arel_table[:content].matches("%#{sanitize_sql_like(query)}%")) if query.present?
+  }
   scope :chat, -> { where.not(message_type: :activity).where(private: false) }
   scope :non_activity_messages, -> { where.not(message_type: :activity).reorder('created_at desc') }
   scope :today, -> { where("date_trunc('day', created_at) = ?", Date.current) }

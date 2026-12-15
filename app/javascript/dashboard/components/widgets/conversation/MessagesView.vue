@@ -21,7 +21,10 @@ import { useKeyboardEvents } from 'dashboard/composables/useKeyboardEvents';
 import { useSnakeCase } from 'dashboard/composables/useTransformKeys';
 import { CONTACT_CONVERSATION_NAVIGATION } from 'dashboard/composables/useContactConversationNavigation';
 
+import { useEmitter } from 'dashboard/composables/emitter';
+
 // components
+import { REPLY_EDITOR_MODES } from 'dashboard/components/widgets/WootWriter/constants';
 import ReplyBox from './ReplyBox.vue';
 import MessageList from 'next/message/MessageList.vue';
 import ContactConversationLink from './ContactConversationLink.vue';
@@ -128,17 +131,26 @@ export default {
     };
     // The editor focuses itself on these shortcuts, but only once it is shown.
     const revealReplyBox = mode => {
-      if (!isReplyFolded.value) return;
-      showReplyBox();
-      useTrack(CONVERSATION_EVENTS.EXPANDED_REPLY_BOX, { mode });
+      const replyBox = replyBoxRef.value;
+      if (!replyBox || (!isReplyFolded.value && !mode)) return;
+      if (isReplyFolded.value) {
+        showReplyBox();
+        useTrack(CONVERSATION_EVENTS.EXPANDED_REPLY_BOX, { mode });
+      }
+      const { conversationId } = replyBox;
       nextTick(() => {
-        const replyBox = replyBoxRef.value;
+        if (replyBoxRef.value?.conversationId !== conversationId) return;
         if (mode) replyBox.setReplyMode(mode);
         if (!replyBox.noteDialogOpen) {
           replyBox.messageEditor?.focusEditorInputField();
         }
       });
     };
+    useEmitter(BUS_EVENTS.OPEN_PRIVATE_NOTE, conversationId => {
+      const replyBox = replyBoxRef.value;
+      if (replyBox?.conversationId !== conversationId) return;
+      revealReplyBox(REPLY_EDITOR_MODES.NOTE);
+    });
     const revealOnShortcut = {
       action: () => revealReplyBox(),
       allowOnFocusedInput: false,
