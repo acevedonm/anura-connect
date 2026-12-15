@@ -73,6 +73,7 @@ export default {
         return;
       }
 
+      const editorId = this.editorStateId;
       const upload = new DirectUpload(
         file.file,
         `/api/v1/accounts/${this.accountId}/conversations/${this.currentChat.id}/direct_uploads`,
@@ -86,7 +87,7 @@ export default {
       upload.create((error, blob) => {
         if (error) {
           useAlert(error);
-        } else {
+        } else if (editorId === this.editorStateId) {
           this.attachFile({ file, blob });
         }
       });

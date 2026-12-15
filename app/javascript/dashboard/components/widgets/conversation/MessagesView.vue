@@ -133,9 +133,10 @@ export default {
       useTrack(CONVERSATION_EVENTS.EXPANDED_REPLY_BOX, { mode });
       nextTick(() => {
         const replyBox = replyBoxRef.value;
-        // Switching modes drops attachments, so only switch when it changes
-        if (mode && replyBox.replyType !== mode) replyBox.setReplyMode(mode);
-        replyBox.messageEditor?.focusEditorInputField();
+        if (mode) replyBox.setReplyMode(mode);
+        if (!replyBox.noteDialogOpen) {
+          replyBox.messageEditor?.focusEditorInputField();
+        }
       });
     };
     const revealOnShortcut = {
