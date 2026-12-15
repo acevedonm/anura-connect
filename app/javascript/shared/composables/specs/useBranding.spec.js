@@ -1,5 +1,6 @@
 import { useBranding } from '../useBranding';
 import { useMapGetter } from 'dashboard/composables/store.js';
+import { getters as globalConfigGetters } from 'shared/store/globalConfig';
 
 // Mock the store composable
 vi.mock('dashboard/composables/store.js', () => ({
@@ -24,6 +25,24 @@ describe('useBranding', () => {
   });
 
   describe('replaceInstallationName', () => {
+    it('renders Anura Connect without changing the configuration used by feature gates', () => {
+      mockGlobalConfig.value.installationName = 'Chatwoot';
+      const { replaceInstallationName, installationDisplayName } =
+        useBranding();
+
+      expect(replaceInstallationName('Welcome to Chatwoot')).toBe(
+        'Welcome to Anura Connect'
+      );
+      expect(installationDisplayName.value).toBe('Anura Connect');
+      expect(mockGlobalConfig.value.installationName).toBe('Chatwoot');
+      expect(
+        globalConfigGetters.isAChatwootInstance(mockGlobalConfig.value)
+      ).toBe(true);
+      expect(
+        globalConfigGetters.isACustomBrandedInstance(mockGlobalConfig.value)
+      ).toBe(false);
+    });
+
     it('should replace "Chatwoot" with installation name when both text and installation name are provided', () => {
       const { replaceInstallationName } = useBranding();
       const result = replaceInstallationName('Welcome to Chatwoot');
