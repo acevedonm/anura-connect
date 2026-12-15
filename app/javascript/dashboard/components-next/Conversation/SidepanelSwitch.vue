@@ -76,13 +76,12 @@ useKeyboardEvents(keyboardEvents);
   >
     <Button
       v-tooltip.top="$t('CONVERSATION.SIDEBAR.CONTACT')"
-      ghost
-      slate
+      color="blue"
+      :variant="isContactSidebarOpen ? 'solid' : 'faded'"
+      :aria-label="$t('CONVERSATION.SIDEBAR.CONTACT')"
+      :aria-expanded="!!isContactSidebarOpen"
       sm
       class="!rounded-full transition-all duration-[250ms] ease-out active:!scale-95 active:!brightness-105 active:duration-75"
-      :class="{
-        'bg-n-alpha-2 active:shadow-sm': isContactSidebarOpen,
-      }"
       icon="i-ph-user-bold"
       @click="handleConversationSidebarToggle"
     />
