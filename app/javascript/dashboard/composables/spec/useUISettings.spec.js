@@ -116,7 +116,16 @@ describe('useUISettings', () => {
     expect(isEditorHotKeyEnabled('cmd_enter')).toBe(false);
   });
 
-  it('returns correct value for isEditorHotKeyEnabled when editor_message_key is not configured', () => {
+  it('respects an explicit Ctrl or Cmd + Enter preference', () => {
+    getUISettingsMock.value.editor_message_key = 'cmd_enter';
+    getUISettingsMock.value.enter_to_send_enabled = true;
+    const { isEditorHotKeyEnabled } = useUISettings();
+    expect(isEditorHotKeyEnabled('enter')).toBe(false);
+    expect(isEditorHotKeyEnabled('cmd_enter')).toBe(true);
+  });
+
+  it('respects the legacy setting that disables Enter to send', () => {
+    getUISettingsMock.value.enter_to_send_enabled = false;
     getUISettingsMock.value.editor_message_key = undefined;
     const { isEditorHotKeyEnabled } = useUISettings();
     expect(isEditorHotKeyEnabled('enter')).toBe(false);
