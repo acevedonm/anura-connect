@@ -112,7 +112,7 @@ const fetchSignatureFlagFromUISettings = (channelType, uiSettings) => {
 const isEditorHotKeyEnabled = (key, uiSettings) => {
   const {
     editor_message_key: editorMessageKey,
-    enter_to_send_enabled: enterToSendEnabled,
+    enter_to_send_enabled: enterToSendEnabled = true,
   } = uiSettings.value || {};
   if (!editorMessageKey) {
     return key === (enterToSendEnabled ? 'enter' : 'cmd_enter');
