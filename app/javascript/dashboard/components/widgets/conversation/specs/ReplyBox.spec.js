@@ -8,6 +8,14 @@ import { emitter } from 'shared/helpers/mitt';
 import { BUS_EVENTS } from 'shared/constants/busEvents';
 import { appendSignature } from 'dashboard/helper/editorHelper';
 
+vi.mock('dashboard/composables/useDetectKeyboardLayout', () => ({
+  useDetectKeyboardLayout: async () => 'QWERTY',
+}));
+
+vi.mock('dashboard/composables/useCaptain', () => ({
+  useCaptain: () => ({ captainTasksEnabled: false }),
+}));
+
 const CHANNELS = [
   { name: 'WhatsApp Cloud', inbox: { channel_type: 'Channel::Whatsapp' } },
   {
@@ -102,6 +110,7 @@ const mountWith = ({
   isMetaMessageSendingDisabled,
   uiSettings,
   signature,
+  renderTopPanel = false,
 }) => {
   const store = buildStore({
     inbox,
@@ -114,12 +123,17 @@ const mountWith = ({
     signature,
   });
   const wrapper = shallowMount(ReplyBox, {
+    attachTo: renderTopPanel ? document.body : undefined,
     global: {
       plugins: [store],
       mocks: { $t: key => key },
       // The bottom panel sits inside a <Transition>, which shallowMount stubs
       // without rendering its children.
-      stubs: { transition: false },
+      stubs: {
+        transition: false,
+        ReplyTopPanel: !renderTopPanel,
+        EditorModeToggle: !renderTopPanel,
+      },
     },
   });
   return { wrapper, store };
@@ -133,6 +147,153 @@ const editor = wrapper =>
   wrapper.findComponent({ name: 'WootMessageEditor' }).props();
 
 describe('ReplyBox', () => {
+  beforeAll(() => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+  });
+
+  afterAll(() => {
+    delete HTMLDialogElement.prototype.showModal;
+  });
+
+  describe('private note dialog', () => {
+    const openNote = async wrapper => {
+      wrapper
+        .findComponent({ name: 'ReplyTopPanel' })
+        .vm.$emit('setReplyMode', REPLY_EDITOR_MODES.NOTE);
+      await nextTick();
+    };
+
+    it('keeps both drafts separate when dismissing and reopening a note', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        drafts: { 'draft-1-REPLY': 'For the customer' },
+        renderTopPanel: true,
+      });
+      await wrapper.get('button').trigger('click');
+      expect(wrapper.find('dialog').exists()).toBe(false);
+      await wrapper.get('[aria-haspopup="dialog"]').trigger('click');
+      await nextTick();
+      expect(wrapper.get('dialog[open]').attributes('aria-label')).toBe(
+        'CONVERSATION.REPLYBOX.PRIVATE_NOTE'
+      );
+      expect(editor(wrapper).isPrivate).toBe(true);
+      expect(wrapper.vm.message).toBe('');
+      await wrapper.setData({ message: 'For the team' });
+      await wrapper.get('dialog').trigger('cancel');
+      expect(wrapper.find('dialog').exists()).toBe(false);
+      await nextTick();
+      expect(document.activeElement).toBe(
+        wrapper.get('[aria-haspopup="dialog"]').element
+      );
+      expect(editor(wrapper).isPrivate).toBe(false);
+      expect(wrapper.vm.message).toBe('For the customer');
+      await openNote(wrapper);
+      expect(wrapper.vm.message).toBe('For the team');
+      await wrapper
+        .get('[aria-label="CONVERSATION.HEADER.CLOSE"]')
+        .trigger('click');
+      await nextTick();
+      expect(wrapper.vm.message).toBe('For the customer');
+      wrapper.unmount();
+    });
+
+    it('keeps note attachments out of the public reply', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+      });
+      wrapper.vm.attachedFiles = [{ resource: { file: 'public' } }];
+      await openNote(wrapper);
+      expect(wrapper.vm.attachedFiles).toEqual([]);
+      wrapper.vm.attachedFiles = [{ resource: { file: 'internal' } }];
+      await wrapper.get('dialog').trigger('cancel');
+      expect(wrapper.vm.getMessagePayload('Reply').files).toEqual(['public']);
+      await openNote(wrapper);
+      expect(wrapper.vm.getMessagePayload('Note').files).toEqual(['internal']);
+      wrapper.unmount();
+    });
+
+    it('submits only a private message and restores the public draft', async () => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::Whatsapp' },
+        drafts: { 'draft-1-REPLY': 'Public', 'draft-1-NOTE': 'Internal' },
+      });
+      const send = vi.fn();
+      store.registerModule('messages', {
+        actions: { createPendingMessageAndSend: (_, payload) => send(payload) },
+      });
+      await openNote(wrapper);
+      await bottomPanel(wrapper).onSend();
+      await flushPromises();
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          private: true,
+          conversationId: 1,
+          message: 'Internal',
+        })
+      );
+      expect(wrapper.find('dialog').exists()).toBe(false);
+      expect(wrapper.vm.message).toBe('Public');
+      expect(store.getters['draftMessages/get']('draft-1-REPLY')).toBe(
+        'Public'
+      );
+      await openNote(wrapper);
+      expect(wrapper.vm.message).toBe('');
+      wrapper.unmount();
+    });
+
+    it('keeps keyboard submission private and ignores held Enter after closing', async () => {
+      const { wrapper } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        drafts: { 'draft-1-REPLY': 'Public', 'draft-1-NOTE': 'Internal' },
+        uiSettings: { editor_message_key: 'enter' },
+        renderTopPanel: true,
+      });
+      const send = vi.spyOn(wrapper.vm, 'sendMessage').mockResolvedValue();
+      await flushPromises();
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'p', code: 'KeyP', altKey: true })
+      );
+      await flushPromises();
+      expect(wrapper.find('dialog[open]').exists()).toBe(true);
+      wrapper.vm.isFocused = true;
+      const enter = { key: 'Enter', code: 'Enter' };
+      document.dispatchEvent(new KeyboardEvent('keydown', enter));
+      await flushPromises();
+      expect(wrapper.find('dialog').exists()).toBe(false);
+      wrapper.vm.isFocused = true;
+      document.dispatchEvent(
+        new KeyboardEvent('keydown', { ...enter, repeat: true })
+      );
+      expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0][0]).toMatchObject({
+        private: true,
+        message: 'Internal',
+      });
+      expect(wrapper.vm.message).toBe('Public');
+      wrapper.unmount();
+    });
+
+    it('closes when navigating away and keeps the note with its original conversation', async () => {
+      const { wrapper, store } = mountWith({
+        inbox: { channel_type: 'Channel::WebWidget' },
+        drafts: { 'draft-2-REPLY': 'Next reply' },
+      });
+      await openNote(wrapper);
+      await wrapper.setData({ message: 'First conversation only' });
+      store.commit('selectChat', { ...REPLIABLE, id: 2 });
+      await nextTick();
+      expect(wrapper.find('dialog').exists()).toBe(false);
+      expect(wrapper.vm.message).toBe('Next reply');
+      expect(store.getters['draftMessages/get']('draft-1-NOTE')).toBe(
+        'First conversation only'
+      );
+      wrapper.unmount();
+    });
+  });
+
   describe('Instagram incident restriction', () => {
     it('opens in note mode and restores only the private-note draft', async () => {
       const { wrapper, store } = mountWith({

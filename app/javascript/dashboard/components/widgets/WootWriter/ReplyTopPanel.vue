@@ -25,6 +25,10 @@ export default {
       type: String,
       default: REPLY_EDITOR_MODES.REPLY,
     },
+    inNoteDialog: {
+      type: Boolean,
+      default: false,
+    },
     isReplyRestricted: {
       type: Boolean,
       default: false,
@@ -58,26 +62,24 @@ export default {
       default: false,
     },
   },
-  emits: ['setReplyMode', 'toggleEditorSize', 'executeCopilotAction'],
+  emits: [
+    'closeNote',
+    'setReplyMode',
+    'toggleEditorSize',
+    'executeCopilotAction',
+  ],
   setup(props, { emit }) {
     const setReplyMode = mode => {
       emit('setReplyMode', mode);
     };
     const handleReplyClick = () => {
-      if (props.isReplyRestricted) return;
+      if (props.inNoteDialog || props.isReplyRestricted) return;
       setReplyMode(REPLY_EDITOR_MODES.REPLY);
     };
     const handleNoteClick = () => {
+      if (props.disabled || props.inNoteDialog) return;
       setReplyMode(REPLY_EDITOR_MODES.NOTE);
     };
-    const handleModeToggle = () => {
-      const newMode =
-        props.mode === REPLY_EDITOR_MODES.REPLY
-          ? REPLY_EDITOR_MODES.NOTE
-          : REPLY_EDITOR_MODES.REPLY;
-      setReplyMode(newMode);
-    };
-
     const { captainTasksEnabled } = useCaptain();
     const showCopilotMenu = ref(false);
     const copilotToggleRef = ref(null);
@@ -115,10 +117,8 @@ export default {
     useKeyboardEvents(keyboardEvents);
 
     return {
-      handleModeToggle,
       handleReplyClick,
       handleNoteClick,
-      REPLY_EDITOR_MODES,
       captainTasksEnabled,
       handleCopilotAction,
       showCopilotMenu,
@@ -128,16 +128,6 @@ export default {
     };
   },
   computed: {
-    replyButtonClass() {
-      return {
-        'is-active': this.mode === REPLY_EDITOR_MODES.REPLY,
-      };
-    },
-    noteButtonClass() {
-      return {
-        'is-active': this.mode === REPLY_EDITOR_MODES.NOTE,
-      };
-    },
     charLengthClass() {
       return this.charactersRemaining < 0 ? 'text-n-ruby-9' : 'text-n-slate-11';
     },
@@ -154,11 +144,20 @@ export default {
   <div
     class="flex justify-between gap-2 h-[3.25rem] items-center ltr:pl-3 ltr:pr-2 rtl:pr-3 rtl:pl-2"
   >
+    <h2
+      v-if="inNoteDialog"
+      class="flex items-center gap-2 text-base font-semibold"
+    >
+      <span class="i-lucide-lock-keyhole size-4" />
+      {{ $t('CONVERSATION.REPLYBOX.PRIVATE_NOTE') }}
+    </h2>
     <EditorModeToggle
+      v-else
       :mode="mode"
       :disabled="disabled"
       :is-reply-restricted="isReplyRestricted"
-      @toggle-mode="handleModeToggle"
+      @reply="handleReplyClick"
+      @note="handleNoteClick"
     />
     <div class="flex items-center mx-4 my-0">
       <div v-if="isMessageLengthReachingThreshold" class="text-xs">
@@ -167,8 +166,8 @@ export default {
         </span>
       </div>
     </div>
-    <div v-if="captainTasksEnabled" class="flex items-center gap-2">
-      <div class="relative">
+    <div class="flex items-center gap-2">
+      <div v-if="captainTasksEnabled" class="relative">
         <NextButton
           ref="copilotToggleRef"
           ghost
@@ -195,6 +194,15 @@ export default {
         />
       </div>
       <NextButton
+        v-if="inNoteDialog"
+        ghost
+        sm
+        icon="i-lucide-x"
+        :aria-label="$t('CONVERSATION.HEADER.CLOSE')"
+        @click="$emit('closeNote')"
+      />
+      <NextButton
+        v-else-if="captainTasksEnabled"
         ghost
         class="text-n-slate-11"
         sm

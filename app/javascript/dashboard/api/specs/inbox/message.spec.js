@@ -29,6 +29,15 @@ describe('#ConversationAPI', () => {
       window.axios = originalAxios;
     });
 
+    it('requests only the selected conversation’s private notes', () => {
+      const signal = AbortSignal.timeout(1000);
+      messageAPI.getPrivateNotes(12, { q: 'refund', before: 89, signal });
+      expect(axiosMock.get).toHaveBeenCalledWith(
+        '/api/v1/conversations/12/private_notes',
+        { params: { q: 'refund', before: 89 }, signal }
+      );
+    });
+
     it('#getPreviousMessages', () => {
       messageAPI.getPreviousMessages({
         conversationId: 12,
