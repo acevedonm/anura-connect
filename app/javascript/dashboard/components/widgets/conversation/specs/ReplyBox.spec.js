@@ -463,10 +463,9 @@ describe('ReplyBox', () => {
         new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', ...init })
       );
 
-    it('ignores Enter while an IME composition is active', async () => {
+    it('sends by default on plain Enter and ignores Shift+Enter and IME input', async () => {
       const { wrapper } = mountWith({
         inbox: { channel_type: 'Channel::WebWidget' },
-        uiSettings: { editor_message_key: 'enter' },
       });
       await flushPromises();
       wrapper.vm.isFocused = true;
@@ -474,6 +473,7 @@ describe('ReplyBox', () => {
         .spyOn(wrapper.vm, 'onSendReply')
         .mockImplementation(() => {});
 
+      pressEnter({ shiftKey: true });
       pressEnter({ key: 'Process', isComposing: true });
       expect(onSendReply).not.toHaveBeenCalled();
 
