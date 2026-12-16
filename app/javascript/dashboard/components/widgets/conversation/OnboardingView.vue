@@ -3,11 +3,11 @@ import OnboardingFeatureCard from './OnboardingFeatureCard.vue';
 import { computed } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { useStoreGetters } from 'dashboard/composables/store';
-import { useBranding } from 'shared/composables/useBranding';
+import { useDashboardBranding } from 'dashboard/composables/useDashboardBranding';
 
 const getters = useStoreGetters();
 const { t } = useI18n();
-const { installationDisplayName } = useBranding();
+const { installationDisplayName } = useDashboardBranding();
 const currentUser = computed(() => getters.getCurrentUser.value);
 
 const greetingMessage = computed(() => {
