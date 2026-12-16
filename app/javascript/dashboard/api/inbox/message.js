@@ -119,6 +119,13 @@ class MessageApi extends ApiClient {
     );
   }
 
+  getPrivateNotes(conversationId, { q, before, signal }) {
+    return axios.get(`${this.url}/${conversationId}/private_notes`, {
+      params: { q, before },
+      signal,
+    });
+  }
+
   getPreviousMessages({ conversationId, after, before }) {
     const params = { before };
     if (after && Number(after) !== Number(before)) {

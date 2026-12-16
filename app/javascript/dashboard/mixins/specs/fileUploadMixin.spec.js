@@ -2,6 +2,7 @@ import { shallowMount } from '@vue/test-utils';
 import { useAlert } from 'dashboard/composables';
 import fileUploadMixin from 'dashboard/mixins/fileUploadMixin';
 import { checkFileSizeLimit } from 'shared/helpers/FileHelper';
+import { DirectUpload } from 'activestorage';
 import { reactive } from 'vue';
 
 vi.mock('shared/helpers/FileHelper', () => ({
@@ -42,10 +43,12 @@ describe('FileUploadMixin', () => {
 
     wrapper = shallowMount({
       mixins: [fileUploadMixin],
+      computed: { accountId: () => 1 },
       data() {
         return {
           globalConfig: mockGlobalConfig,
           currentChat: mockCurrentChat,
+          editorStateId: 'draft-456-NOTE',
           currentUser: mockCurrentUser,
           isATwilioSMSChannel: false,
         };
@@ -73,6 +76,20 @@ describe('FileUploadMixin', () => {
   });
 
   describe('onDirectFileUpload', () => {
+    it('does not attach a pending private upload to a public reply', () => {
+      const attachFile = vi.spyOn(wrapper.vm, 'attachFile');
+      const create = vi.fn();
+      DirectUpload.mockImplementationOnce(() => ({ create }));
+      checkFileSizeLimit.mockReturnValue(true);
+      wrapper.vm.onDirectFileUpload({
+        file: new File(['note'], 'private.txt'),
+      });
+      const [finishUpload] = create.mock.calls[0];
+      wrapper.vm.editorStateId = 'draft-456-REPLY';
+      finishUpload(null, { signed_id: 'note' });
+      expect(attachFile).not.toHaveBeenCalled();
+    });
+
     it('returns early if no file is provided', () => {
       const returnValue = wrapper.vm.onDirectFileUpload(null);
       expect(returnValue).toBeUndefined();

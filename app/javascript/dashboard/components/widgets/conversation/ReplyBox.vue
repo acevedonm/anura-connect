@@ -117,7 +117,7 @@ export default {
       },
       Enter: {
         action: e => {
-          if (isComposing(e)) return;
+          if (e.repeat || isComposing(e)) return;
           if (proxy.isAValidEvent('enter')) {
             proxy.onSendReply();
             e.preventDefault();
@@ -127,7 +127,7 @@ export default {
       },
       '$mod+Enter': {
         action: e => {
-          if (isComposing(e)) return;
+          if (e.repeat || isComposing(e)) return;
           if (copilot.isActive.value && proxy.isFocused) {
             proxy.onSubmitCopilotReply();
           } else if (proxy.isAValidEvent('cmd_enter')) {
@@ -169,11 +169,15 @@ export default {
       inReplyTo: {},
       isFocused: false,
       showEmojiPicker: false,
-      attachedFiles: [],
+      attachmentsByMode: {
+        [REPLY_EDITOR_MODES.REPLY]: [],
+        [REPLY_EDITOR_MODES.NOTE]: [],
+      },
       isRecordingAudio: false,
       recordingAudioState: '',
       recordingAudioDurationText: '',
       replyType: REPLY_EDITOR_MODES.REPLY,
+      noteDialogOpen: false,
       draftConversationId: null,
       draftReplyMode: null,
       bccEmails: '',
@@ -422,6 +426,14 @@ export default {
         'is-focused': this.isFocused || this.hasAttachments,
       };
     },
+    attachedFiles: {
+      get() {
+        return this.attachmentsByMode[this.effectiveReplyMode];
+      },
+      set(files) {
+        this.attachmentsByMode[this.effectiveReplyMode] = files;
+      },
+    },
     hasAttachments() {
       return this.attachedFiles.length;
     },
@@ -542,8 +554,22 @@ export default {
     },
   },
   watch: {
+    noteDialogOpen(open) {
+      this.$nextTick(() => {
+        const composer = this.$refs.composer;
+        if (!composer || open !== this.noteDialogOpen) return;
+        if (open) {
+          composer.showModal();
+          this.messageEditor?.focusEditorInputField?.();
+        } else {
+          // Return focus to the trigger so typing cannot continue in the public reply.
+          composer.querySelector('button[aria-haspopup="dialog"]')?.focus();
+        }
+      });
+    },
     currentChat(conversation, oldConversation) {
       if (oldConversation && oldConversation.id !== conversation.id) {
+        if (this.noteDialogOpen) this.closeNoteDialog();
         // Only update email fields when switching to a completely different conversation (by ID)
         // This prevents overwriting user input (e.g., CC/BCC fields) when performing actions
         // like self-assign or other updates that do not actually change the conversation context
@@ -628,7 +654,7 @@ export default {
     this.setCCAndToEmailsFromLastChat();
     this.doAutoSaveDraft = debounce(
       () => {
-        this.saveDraft(this.conversationIdByRoute, this.effectiveReplyMode);
+        this.saveDraft(this.draftConversationId, this.draftReplyMode);
       },
       500,
       true
@@ -726,8 +752,8 @@ export default {
     resetRecorderAndClearAttachments() {
       // Reset audio recorder UI state
       this.resetAudioRecorderInput();
-      // Reset attached files
-      this.attachedFiles = [];
+      this.attachmentsByMode[REPLY_EDITOR_MODES.REPLY] = [];
+      this.attachmentsByMode[REPLY_EDITOR_MODES.NOTE] = [];
     },
     saveDraft(conversationId, replyType) {
       if (this.message || this.message === '') {
@@ -914,6 +940,7 @@ export default {
 
         this.clearMessage();
         this.hideEmojiPicker();
+        if (this.noteDialogOpen) this.closeNoteDialog();
       }
     },
     sendMessageAsMultipleMessages(message, copilotAcceptedMessage = '') {
@@ -988,8 +1015,9 @@ export default {
           }
         );
 
+        const editorId = this.editorStateId;
         const ok = await this.$refs.confirmDialog.showConfirmation();
-        if (ok) {
+        if (ok && editorId === this.editorStateId) {
           this.confirmOnSendReply();
         }
       } else {
@@ -1001,6 +1029,7 @@ export default {
       editorMessage = '',
       copilotAcceptedMessage = ''
     ) {
+      const draftKey = this.editorStateId;
       try {
         await this.$store.dispatch(
           'createPendingMessageAndSend',
@@ -1008,7 +1037,12 @@ export default {
         );
         emitter.emit(BUS_EVENTS.SCROLL_TO_MESSAGE);
         emitter.emit(BUS_EVENTS.MESSAGE_SENT);
-        this.removeFromDraft();
+        if (
+          draftKey === this.editorStateId &&
+          !this.hasMeaningfulEditorContent
+        ) {
+          this.removeFromDraft();
+        }
         this.sendMessageAnalyticsData(messagePayload.private, {
           editorMessage,
           copilotAcceptedMessage,
@@ -1033,13 +1067,20 @@ export default {
       });
       this.hideContentTemplatesModal();
     },
+    closeNoteDialog() {
+      this.noteDialogOpen = false;
+      this.isFocused = false;
+      this.showUserMentions = false;
+      this.setReplyMode(REPLY_EDITOR_MODES.REPLY);
+    },
     setReplyMode(mode = REPLY_EDITOR_MODES.REPLY) {
-      // Clear attachments when switching between private note and reply modes
-      // This is to prevent from breaking the upload rules
-      if (this.attachedFiles.length > 0) this.attachedFiles = [];
-
-      this.$store.dispatch('draftMessages/setReplyEditorMode', { mode });
-      if (this.canSendPublicReply) this.replyType = mode;
+      if (!this.canSendPublicReply || this.replyType === mode) return;
+      this.noteDialogOpen = mode === REPLY_EDITOR_MODES.NOTE;
+      this.hideEmojiPicker();
+      this.showArticleSearchPopover = false;
+      this.clearEditorSelection();
+      this.copilot.reset();
+      this.replyType = mode;
       if (this.isRecordingAudio) {
         this.toggleAudioRecorder();
       }
@@ -1071,7 +1112,7 @@ export default {
       }
       this.attachedFiles = [];
       this.isRecordingAudio = false;
-      this.resetReplyToMessage();
+      if (!this.noteDialogOpen) this.resetReplyToMessage();
       this.resetAudioRecorderInput();
     },
     clearEmailField() {
@@ -1110,7 +1151,7 @@ export default {
     },
     onBlur() {
       this.isFocused = false;
-      this.saveDraft(this.conversationIdByRoute, this.effectiveReplyMode);
+      this.saveDraft(this.draftConversationId, this.draftReplyMode);
     },
     onFocus() {
       this.isFocused = true;
@@ -1150,9 +1191,11 @@ export default {
     attachFile({ blob, file }) {
       if (!this.showFileUpload && !this.isOnPrivateNote) return;
 
+      const editorId = this.editorStateId;
       const reader = new FileReader();
       reader.readAsDataURL(file.file);
       reader.onloadend = () => {
+        if (editorId !== this.editorStateId) return;
         this.attachedFiles.push({
           currentChatId: this.currentChat.id,
           resource: blob || file,
@@ -1167,7 +1210,7 @@ export default {
       this.attachedFiles = attachments;
     },
     setReplyToInPayload(payload) {
-      if (this.inReplyTo?.id) {
+      if (!this.noteDialogOpen && this.inReplyTo?.id) {
         return {
           ...payload,
           contentAttributes: {
@@ -1379,9 +1422,23 @@ export default {
 
 <template>
   <ReplyBoxBanner :message="message" :is-on-private-note="isOnPrivateNote" />
-  <div class="reply-box" :class="replyBoxClass">
+  <component
+    :is="noteDialogOpen ? 'dialog' : 'div'"
+    ref="composer"
+    :aria-label="
+      noteDialogOpen ? $t('CONVERSATION.REPLYBOX.PRIVATE_NOTE') : undefined
+    "
+    :class="[
+      replyBoxClass,
+      noteDialogOpen
+        ? 'm-auto w-[calc(100vw-2rem)] max-w-xl overflow-visible rounded-xl bg-n-solid-amber text-n-slate-12 shadow-xl backdrop:bg-n-alpha-black1 backdrop:backdrop-blur-sm'
+        : 'reply-box',
+    ]"
+    @cancel.self.prevent="closeNoteDialog"
+  >
     <ReplyTopPanel
       :mode="replyType"
+      :in-note-dialog="noteDialogOpen"
       :conversation-id="conversationId"
       :is-reply-restricted="!canSendPublicReply"
       :disabled="
@@ -1393,6 +1450,7 @@ export default {
       :characters-remaining="charactersRemaining"
       :editor-content="message"
       :has-content="hasMeaningfulEditorContent"
+      @close-note="closeNoteDialog"
       @set-reply-mode="setReplyMode"
       @toggle-editor-size="toggleEditorSize"
       @toggle-copilot="copilot.toggleEditor"
@@ -1467,6 +1525,7 @@ export default {
           :conversation-id="conversationId"
           :editor-id="editorStateId"
           class="input popover-prosemirror-menu resizable-editor-split"
+          :class="{ '!h-40': noteDialogOpen }"
           :is-private="isOnPrivateNote"
           :placeholder="messagePlaceHolder"
           :update-selection-with="updateEditorSelectionWith"
@@ -1605,7 +1664,7 @@ export default {
       :title="$t('CONVERSATION.REPLYBOX.UNDEFINED_VARIABLES.TITLE')"
       :description="undefinedVariableMessage"
     />
-  </div>
+  </component>
 </template>
 
 <style lang="scss" scoped>
