@@ -100,7 +100,12 @@ watch(
       v-else-if="notes.length"
       class="flex flex-col max-h-[300px] overflow-y-auto"
     >
-      <ContactNoteList :key="contactId" :notes="notes" collapsible />
+      <ContactNoteList
+        :key="contactId"
+        :contact-id="contactId"
+        :notes="notes"
+        collapsible
+      />
     </div>
     <p v-else class="px-6 py-6 text-sm leading-6 text-center text-n-slate-11">
       {{ t('CONTACTS_LAYOUT.SIDEBAR.NOTES.CONVERSATION_EMPTY_STATE') }}
