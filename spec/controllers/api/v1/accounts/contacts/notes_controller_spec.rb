@@ -85,7 +85,8 @@ RSpec.describe 'Notes API', type: :request do
     end
 
     context 'when it is an authenticated user' do
-      it 'updates the note' do
+      it 'updates the note without changing its author' do
+        author = note.user
         patch "/api/v1/accounts/#{account.id}/contacts/#{contact.id}/notes/#{note.id}",
               params: { content: 'test message' },
               headers: agent.create_new_auth_token,
@@ -93,6 +94,18 @@ RSpec.describe 'Notes API', type: :request do
 
         expect(response).to have_http_status(:success)
         expect(JSON.parse(response.body, symbolize_names: true)[:content]).to eq('test message')
+        expect(note.reload.user).to eq(author)
+      end
+
+      it 'rejects blank content and retains the original note' do
+        original = note.content
+        patch "/api/v1/accounts/#{account.id}/contacts/#{contact.id}/notes/#{note.id}",
+              params: { content: ' ' },
+              headers: agent.create_new_auth_token,
+              as: :json
+
+        expect(response).to have_http_status(:unprocessable_entity)
+        expect(note.reload.content).to eq(original)
       end
     end
   end

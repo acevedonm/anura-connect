@@ -6,7 +6,7 @@ import { useStore, useMapGetter } from 'dashboard/composables/store';
 
 import Editor from 'dashboard/components-next/Editor/Editor.vue';
 import NextButton from 'dashboard/components-next/button/Button.vue';
-import ContactNoteItem from 'next/Contacts/ContactsSidebar/components/ContactNoteItem.vue';
+import ContactNoteList from 'next/Contacts/ContactsSidebar/components/ContactNoteList.vue';
 import Spinner from 'dashboard/components-next/spinner/Spinner.vue';
 
 const props = defineProps({
@@ -15,7 +15,6 @@ const props = defineProps({
 
 const { t } = useI18n();
 const store = useStore();
-const currentUser = useMapGetter('getCurrentUser');
 const uiFlags = useMapGetter('contactNotes/getUIFlags');
 const notesByContact = useMapGetter('contactNotes/getAllNotesByContactId');
 const isFetchingNotes = computed(() => uiFlags.value.isFetching);
@@ -29,13 +28,6 @@ const notes = computed(() => {
   }
   return notesByContact.value(contactId.value) || [];
 });
-
-const getWrittenBy = ({ user } = {}) => {
-  const currentUserId = currentUser.value?.id;
-  return user?.id === currentUserId
-    ? t('CONTACTS_LAYOUT.SIDEBAR.NOTES.YOU')
-    : user?.name || t('CONVERSATION.BOT');
-};
 
 const openCreateModal = () => {
   if (!contactId.value) {
@@ -62,17 +54,6 @@ const onAdd = async () => {
   });
   noteContent.value = '';
   closeCreateModal();
-};
-
-const onDelete = noteId => {
-  if (!contactId.value || !noteId) {
-    return;
-  }
-
-  store.dispatch('contactNotes/delete', {
-    noteId,
-    contactId: contactId.value,
-  });
 };
 
 const keyboardEvents = {
@@ -119,16 +100,7 @@ watch(
       v-else-if="notes.length"
       class="flex flex-col max-h-[300px] overflow-y-auto"
     >
-      <ContactNoteItem
-        v-for="note in notes"
-        :key="note.id"
-        class="py-4 last-of-type:border-b-0 px-4"
-        :note="note"
-        :written-by="getWrittenBy(note)"
-        allow-delete
-        collapsible
-        @delete="onDelete"
-      />
+      <ContactNoteList :key="contactId" :notes="notes" collapsible />
     </div>
     <p v-else class="px-6 py-6 text-sm leading-6 text-center text-n-slate-11">
       {{ t('CONTACTS_LAYOUT.SIDEBAR.NOTES.CONVERSATION_EMPTY_STATE') }}
