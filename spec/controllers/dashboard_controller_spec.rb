@@ -9,15 +9,46 @@ describe '/app/login', type: :request do
   end
 
   context 'with installation branding' do
+    let(:thumbnail) { '/brand-assets/logo_thumbnail.svg' }
+    let(:display_manifest) { true }
+    let(:icons) { Nokogiri::HTML(response.body).css('head link[rel="icon"]') }
+
     before do
       allow(GlobalConfig).to receive(:get).and_call_original
       allow(GlobalConfig).to receive(:get).with(*DashboardController::GLOBAL_CONFIG_KEYS).and_wrap_original do |method, *keys|
-        method.call(*keys).merge('INSTALLATION_NAME' => installation_name)
+        method.call(*keys).merge(
+          'INSTALLATION_NAME' => installation_name,
+          'LOGO_THUMBNAIL' => thumbnail,
+          'DISPLAY_MANIFEST' => display_manifest
+        )
       end
     end
 
     context 'with the default installation name' do
       let(:installation_name) { 'Chatwoot' }
+
+      [true, false].each do |enabled|
+        context "with DISPLAY_MANIFEST set to #{enabled}" do
+          let(:display_manifest) { enabled }
+
+          it 'offers only the Anura icon and its notification badge' do
+            get '/app/login'
+
+            expect(icons.map { |icon| icon['href'] }).to eq(['/brand-assets/anura-logo-thumbnail.svg'])
+            expect(icons.first['data-badge-href']).to eq('/brand-assets/anura-favicon-badge.png')
+          end
+        end
+      end
+
+      context 'with a custom thumbnail' do
+        let(:thumbnail) { '/custom.png' }
+
+        it 'keeps the configured icon' do
+          get '/app/login'
+
+          expect(icons.last['href']).to eq(thumbnail)
+        end
+      end
 
       it 'shows Anura Connect in the page title without changing the configured name' do
         get '/app/login'
@@ -33,6 +64,7 @@ describe '/app/login', type: :request do
       it 'preserves the custom name in the page title' do
         get '/app/login'
 
+        expect(icons.last['href']).to eq(thumbnail)
         expect(response.body).to match(%r{<title>\s*Acme\s*</title>})
       end
     end

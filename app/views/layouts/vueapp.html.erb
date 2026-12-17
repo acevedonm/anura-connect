@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html>
-  <% installation_display_name = @global_config['INSTALLATION_NAME'] == 'Chatwoot' ? 'Anura Connect' : @global_config['INSTALLATION_NAME'] %>
+  <% default_installation = @global_config['INSTALLATION_NAME'] == 'Chatwoot' %>
+  <% installation_display_name = default_installation ? 'Anura Connect' : @global_config['INSTALLATION_NAME'] %>
   <head>
     <title>
       <%= installation_display_name %>
@@ -26,13 +27,21 @@
       <link rel="apple-touch-icon" sizes="144x144" href="/apple-icon-144x144.png">
       <link rel="apple-touch-icon" sizes="152x152" href="/apple-icon-152x152.png">
       <link rel="apple-touch-icon" sizes="180x180" href="/apple-icon-180x180.png">
-      <link rel="icon" type="image/png" sizes="192x192"  href="/android-icon-192x192.png">
-      <link class="favicon" rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
-      <link class="favicon" rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
-      <link class="favicon" rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
       <link rel="manifest" href="/manifest.json">
     <% end %>
-    <link rel="icon" type="image/png" sizes="512x512" href="<%= @global_config['LOGO_THUMBNAIL'] %>">
+    <% if default_installation && @global_config['LOGO_THUMBNAIL'] == '/brand-assets/logo_thumbnail.svg' %>
+      <link class="favicon" rel="icon" href="/brand-assets/anura-logo-thumbnail.svg"
+            data-badge-href="/brand-assets/anura-favicon-badge.png">
+    <% else %>
+      <% if @global_config['DISPLAY_MANIFEST'] %>
+        <link rel="icon" type="image/png" sizes="192x192" href="/android-icon-192x192.png">
+        <% %w[32x32 96x96 16x16].each do |size| %>
+          <link class="favicon" rel="icon" type="image/png" sizes="<%= size %>"
+                href="/favicon-<%= size %>.png" data-badge-href="/favicon-badge-<%= size %>.png">
+        <% end %>
+      <% end %>
+      <link rel="icon" type="image/png" sizes="512x512" href="<%= @global_config['LOGO_THUMBNAIL'] %>">
+    <% end %>
     <%= csrf_meta_tags %>
     <script>
       window.chatwootConfig = {
