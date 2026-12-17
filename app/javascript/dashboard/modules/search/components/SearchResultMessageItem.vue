@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import { frontendURL } from 'dashboard/helper/URLHelper.js';
 import { dynamicTime } from 'shared/helpers/timeHelper';
 import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
-import { getInboxIconByType } from 'dashboard/helper/inbox';
+import ConversationChannelIcon from 'dashboard/components-next/Conversation/ConversationChannelIcon.vue';
 import { useInbox } from 'dashboard/composables/useInbox';
 import { ATTACHMENT_TYPES } from 'dashboard/components-next/message/constants.js';
 
@@ -66,12 +66,6 @@ const createdAtTime = computed(() => {
 
 const inboxName = computed(() => inbox.value?.name);
 
-const inboxIcon = computed(() => {
-  if (!inbox.value) return null;
-  const { channelType, medium, voiceEnabled } = inbox.value;
-  return getInboxIconByType(channelType, medium, 'fill', voiceEnabled);
-});
-
 const fileAttachments = computed(() => {
   return props.attachments.filter(
     attachment => attachment.fileType !== ATTACHMENT_TYPES.AUDIO
@@ -107,12 +101,13 @@ const audioAttachments = computed(() => {
           <div v-if="inboxName" class="w-px h-3 bg-n-strong" />
           <div v-if="inboxName" class="flex items-center gap-1.5 flex-shrink-0">
             <div
-              v-if="inboxIcon"
+              v-if="inbox"
               class="flex items-center justify-center flex-shrink-0 rounded-full bg-n-alpha-2 size-4"
             >
-              <Icon
-                :icon="inboxIcon"
-                class="flex-shrink-0 text-n-slate-11 size-2.5"
+              <ConversationChannelIcon
+                :inbox="inbox"
+                filled
+                class="shrink-0 size-3"
               />
             </div>
             <span class="text-sm leading-4 text-n-slate-12">
