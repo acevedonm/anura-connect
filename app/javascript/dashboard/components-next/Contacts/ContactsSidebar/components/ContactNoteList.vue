@@ -6,7 +6,8 @@ import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import Editor from 'dashboard/components-next/Editor/Editor.vue';
 import ContactNoteItem from './ContactNoteItem.vue';
 
-defineProps({
+const props = defineProps({
+  contactId: { type: [String, Number], required: true },
   notes: { type: Array, required: true },
   collapsible: { type: Boolean, default: false },
 });
@@ -46,7 +47,8 @@ const confirm = async () => {
   if (pending.value || !canConfirm.value) return;
   pending.value = true;
   error.value = '';
-  const { contactId, id: noteId } = selectedNote.value;
+  const { contactId } = props;
+  const noteId = selectedNote.value.id;
   try {
     if (deleting.value) {
       await store.dispatch('contactNotes/delete', { contactId, noteId });

@@ -25,10 +25,10 @@ const mountList = collapsible => {
   const wrapper = mount(ContactNoteList, {
     props: {
       collapsible,
+      contactId: 42,
       notes: [
         {
           id: 9,
-          contactId: 42,
           content: 'Original',
           user: { id: 1 },
           createdAt: 123,
