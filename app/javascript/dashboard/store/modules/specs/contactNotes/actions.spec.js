@@ -54,6 +54,35 @@ describe('#actions', () => {
     });
   });
 
+  describe('#update', () => {
+    it('patches the selected note and commits the server response', async () => {
+      const data = { id: 2, content: 'Edited', updated_at: 42 };
+      axios.patch.mockResolvedValue({ data });
+      await actions.update(
+        { commit },
+        { contactId: 1, noteId: 2, content: 'Edited' }
+      );
+      expect(axios.patch).toHaveBeenCalledWith('/api/v1/contacts/1/notes/2', {
+        content: 'Edited',
+      });
+      expect(commit).toHaveBeenCalledWith(types.default.EDIT_CONTACT_NOTE, {
+        contactId: 1,
+        data,
+      });
+    });
+
+    it('leaves the saved note alone on failure', async () => {
+      axios.patch.mockRejectedValue(new Error('Rejected'));
+      await expect(
+        actions.update(
+          { commit },
+          { contactId: 1, noteId: 2, content: 'Edited' }
+        )
+      ).rejects.toThrow('Rejected');
+      expect(commit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('#delete', () => {
     it('sends correct actions if API is success', async () => {
       axios.delete.mockResolvedValue({ data: notesData[0] });
