@@ -3406,7 +3406,7 @@
           "Contacts"
         ],
         "operationId": "contactSearch",
-        "description": "Search the resolved contacts using a search key, currently supports email search (Page size = 15). Resolved contacts are the ones with a value for identifier, email or phone number",
+        "description": "Search contacts by contact details or contact notes (page size = 15).",
         "summary": "Search Contacts",
         "security": [
           {
@@ -3426,7 +3426,7 @@
             "schema": {
               "type": "string"
             },
-            "description": "Search using contact `name`, `identifier`, `email` or `phone number`"
+            "description": "Search by name, identifier, email, phone number or contact note content."
           },
           {
             "$ref": "#/components/parameters/contact_sort_param"

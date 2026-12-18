@@ -42,6 +42,8 @@
 # rubocop:enable Layout/LineLength
 
 class Contact < ApplicationRecord
+  extend ContactSearch
+
   include Avatarable
   include AvailabilityStatusable
   include Labelable
