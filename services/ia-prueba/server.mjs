@@ -185,7 +185,4 @@ export function server(env) {
 
 if (import.meta.main) {
   server(process.env).listen(Number(process.env.PORT || 8080), '0.0.0.0');
-  import('./smoke.mjs').catch(error =>
-    console.error('Smoke failed', error.message)
-  );
 }
