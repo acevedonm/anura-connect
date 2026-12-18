@@ -24,6 +24,14 @@ describe('#mutations', () => {
       expect(state.records[1]).toEqual([allNotes[0], allNotes[1]]);
     });
   });
+  it('replaces only the edited note without changing the order', () => {
+    const original = { id: 2, content: 'Original' };
+    const data = { ...original, content: 'Changed' };
+    const state = { records: { 1: [{ id: 3 }, original], 2: [{ id: 4 }] } };
+    mutations[types.EDIT_CONTACT_NOTE](state, { contactId: 1, data });
+    expect(state.records).toEqual({ 1: [{ id: 3 }, data], 2: [{ id: 4 }] });
+  });
+
   describe('#DELETE_CONTACT_NOTE', () => {
     it('Delete existing note from records', () => {
       const state = { records: { 1: [{ id: 2 }] } };

@@ -8,11 +8,6 @@ const controls = {
     default: 'You',
   },
 };
-
-// Example delete handler
-const onDelete = noteId => {
-  console.log('Note deleted:', noteId);
-};
 </script>
 
 <template>
@@ -31,7 +26,6 @@ const onDelete = noteId => {
               ? controls.writtenBy.default
               : note.user.name
           "
-          @delete="onDelete"
         />
       </div>
     </Variant>

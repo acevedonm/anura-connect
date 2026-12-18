@@ -1,5 +1,5 @@
 <script setup>
-import { useTemplateRef, onMounted, ref } from 'vue';
+import { useTemplateRef, onMounted, ref, watch, nextTick } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { dynamicTime } from 'shared/helpers/timeHelper';
 import { useExactTimestamp } from 'shared/composables/useExactTimestamp';
@@ -17,7 +17,7 @@ const props = defineProps({
     type: String,
     required: true,
   },
-  allowDelete: {
+  showActions: {
     type: Boolean,
     default: false,
   },
@@ -27,7 +27,7 @@ const props = defineProps({
   },
 });
 
-const emit = defineEmits(['delete']);
+const emit = defineEmits(['edit', 'delete']);
 
 const exactTimestamp = useExactTimestamp();
 
@@ -37,22 +37,29 @@ const [isExpanded, toggleExpanded] = useToggle();
 const { t } = useI18n();
 const { formatMessage } = useMessageFormatter();
 
-const handleDelete = () => {
-  emit('delete', props.note.id);
-};
-
-onMounted(() => {
+const measureContent = () => {
   if (props.collapsible) {
     // Check if content height exceeds approximately 4 lines
     // Assuming line height is ~1.625 and font size is ~14px
     const threshold = 14 * 1.625 * 4; // ~84px
     needsCollapse.value = noteContentRef.value?.clientHeight > threshold;
   }
-});
+};
+
+onMounted(measureContent);
+watch(
+  () => props.note.content,
+  async () => {
+    needsCollapse.value = false;
+    isExpanded.value = false;
+    await nextTick();
+    measureContent();
+  }
+);
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 border-b border-n-strong group/note">
+  <div class="flex flex-col gap-2 border-b border-n-strong">
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-1.5 min-w-0">
         <Avatar
@@ -81,15 +88,26 @@ onMounted(() => {
           </span>
         </div>
       </div>
-      <Button
-        v-if="allowDelete"
-        variant="faded"
-        color="ruby"
-        size="xs"
-        icon="i-lucide-trash"
-        class="opacity-0 group-hover/note:opacity-100"
-        @click="handleDelete"
-      />
+      <div v-if="showActions" class="flex shrink-0 items-center gap-1">
+        <Button
+          v-tooltip.top="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.EDIT')"
+          :aria-label="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.EDIT')"
+          variant="ghost"
+          color="slate"
+          size="sm"
+          icon="i-lucide-pencil"
+          @click="emit('edit')"
+        />
+        <Button
+          v-tooltip.top="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.DELETE')"
+          :aria-label="t('CONTACTS_LAYOUT.SIDEBAR.NOTES.DELETE')"
+          variant="ghost"
+          color="ruby"
+          size="sm"
+          icon="i-lucide-trash"
+          @click="emit('delete')"
+        />
+      </div>
     </div>
     <p
       ref="noteContentRef"
