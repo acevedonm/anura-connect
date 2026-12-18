@@ -34,7 +34,12 @@ async function request(url, headers, data) {
     redirect: 'error',
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok) throw new Error(new URL(url).host + ' HTTP ' + response.status);
+  if (!response.ok) {
+    const { error } = await response.json().catch(() => ({}));
+    const scopes = error?.message?.match(/(?:api|model)\.[a-z._-]+/gi) || [];
+    const code = /^[\w-]{1,50}$/.test(error?.code || '') ? error.code : '';
+    throw new Error([new URL(url).host, response.status, code, ...scopes].join(' '));
+  }
   return response.json();
 }
 
