@@ -9,6 +9,7 @@ import {
 
 import ChatListHeader from './ChatListHeader.vue';
 import ConversationList from './ConversationList.vue';
+import ComboBox from 'dashboard/components-next/combobox/ComboBox.vue';
 import Dialog from 'dashboard/components-next/dialog/Dialog.vue';
 import ConversationFilter from 'next/filter/ConversationFilter.vue';
 import SaveCustomView from 'next/filter/SaveCustomView.vue';
@@ -19,6 +20,7 @@ import TeleportWithDirection from 'dashboard/components-next/TeleportWithDirecti
 import ConversationResolveAttributesModal from 'dashboard/components-next/ConversationWorkflow/ConversationResolveAttributesModal.vue';
 
 import { useUISettings } from 'dashboard/composables/useUISettings';
+import { useAdmin } from 'dashboard/composables/useAdmin';
 import { useAlert } from 'dashboard/composables';
 import { useBulkActions } from 'dashboard/composables/chatlist/useBulkActions';
 import { useFilter } from 'shared/composables/useFilter';
@@ -66,6 +68,7 @@ const props = defineProps({
 
 const emit = defineEmits(['conversationLoad']);
 const { uiSettings } = useUISettings();
+const { isAdmin } = useAdmin();
 const { t } = useI18n();
 const router = useRouter();
 const route = useRoute();
@@ -76,6 +79,8 @@ const { buildConversationPath, buildConversationListPath } =
 const resolveAttributesModalRef = ref(null);
 
 const activeAssigneeTab = ref(wootConstants.ASSIGNEE_TYPE.ME);
+const selectedAgent = ref('');
+const selectedAgentName = ref('');
 const activeStatus = ref(wootConstants.STATUS_TYPE.OPEN);
 const activeSortBy = ref(wootConstants.SORT_BY_TYPE.LAST_ACTIVITY_AT_DESC);
 const showAdvancedFilters = ref(false);
@@ -169,6 +174,25 @@ const hasActiveFolders = computed(() => {
 const hasAppliedFiltersOrActiveFolders = computed(() => {
   return hasAppliedFilters.value || hasActiveFolders.value;
 });
+
+const showAgentSelector = computed(() => {
+  return (
+    isAdmin.value &&
+    !props.conversationInbox &&
+    !props.teamId &&
+    !props.label &&
+    !props.conversationType &&
+    !props.foldersId &&
+    (activeAssigneeTab.value === wootConstants.ASSIGNEE_TYPE.ALL ||
+      !!selectedAgent.value) &&
+    (!hasAppliedFilters.value || !!selectedAgent.value)
+  );
+});
+
+const agentOptions = computed(() => [
+  { value: '', label: t('CHAT_LIST.FILTER_ALL') },
+  ...agentList.value.map(agent => ({ value: agent.id, label: agent.name })),
+]);
 
 const currentUserDetails = computed(() => {
   const { id, name } = currentUser.value;
@@ -425,10 +449,41 @@ function fetchSavedFilteredConversations(payload) {
 }
 
 function onApplyFilter(payload) {
+  selectedAgent.value = '';
   payload = useSnakeCase(payload);
   showAdvancedFilters.value = false;
   store
     .dispatch('applyConversationFilters', { filters: payload })
+    .catch(() => useAlert(t('CHAT_LIST.FETCH_ERROR')))
+    .finally(emitConversationLoaded);
+}
+
+function applyAgentFilter() {
+  const filters = [
+    {
+      attribute_key: 'assignee_id',
+      attribute_model: 'standard',
+      filter_operator: 'equal_to',
+      values: [{ id: selectedAgent.value, name: selectedAgentName.value }],
+      query_operator: 'and',
+    },
+    {
+      attribute_key: 'status',
+      attribute_model: 'standard',
+      filter_operator: 'equal_to',
+      values: [
+        {
+          id: activeStatus.value,
+          name: t(
+            `CHAT_LIST.CHAT_STATUS_FILTER_ITEMS.${activeStatus.value}.TEXT`
+          ),
+        },
+      ],
+      query_operator: 'and',
+    },
+  ];
+  store
+    .dispatch('applyConversationFilters', { filters })
     .catch(() => useAlert(t('CHAT_LIST.FETCH_ERROR')))
     .finally(emitConversationLoaded);
 }
@@ -594,6 +649,7 @@ function fetchConversations() {
 }
 
 function resetAndFetchData() {
+  selectedAgent.value = '';
   appliedFilter.value = [];
   resetBulkActions();
   store.dispatch('conversationPage/reset');
@@ -607,6 +663,19 @@ function resetAndFetchData() {
     return;
   }
   fetchConversations();
+}
+
+function onAgentChange(agentId) {
+  selectedAgent.value = agentId;
+  activeAssigneeTab.value = wootConstants.ASSIGNEE_TYPE.ALL;
+  if (!agentId) {
+    resetAndFetchData();
+    return;
+  }
+  selectedAgentName.value = agentList.value.find(
+    agent => agent.id === agentId
+  ).name;
+  applyAgentFilter();
 }
 
 // Leaving a contact's history lands on its latest conversation; the expanded list has no open thread.
@@ -637,6 +706,11 @@ function loadMoreConversations() {
 }
 
 function updateAssigneeTab(selectedTab) {
+  if (selectedAgent.value) {
+    activeAssigneeTab.value = selectedTab;
+    resetAndFetchData();
+    return;
+  }
   if (activeAssigneeTab.value !== selectedTab) {
     resetBulkActions();
     emitter.emit('clearSearchInput');
@@ -655,6 +729,11 @@ function onBasicFilterChange(value, type) {
     activeStatus.value = value;
   } else {
     activeSortBy.value = value;
+  }
+
+  if (type === 'status' && selectedAgent.value) {
+    applyAgentFilter();
+    return;
   }
 
   if (type === 'sort' && hasAppliedFiltersOrActiveFolders.value) {
@@ -881,6 +960,10 @@ provide('deleteConversation', handleDelete);
 
 watch(activeTeam, () => resetAndFetchData());
 
+watch(currentAccountId, () => {
+  if (selectedAgent.value) resetAndFetchData();
+});
+
 watch(
   computed(() => props.conversationInbox),
   () => resetAndFetchData()
@@ -906,7 +989,24 @@ watch(chatLists, () => {
 });
 
 // Filters can be applied from outside the list, so clear the selection here.
-watch(appliedFilters, () => resetBulkActions());
+watch(appliedFilters, filters => {
+  resetBulkActions();
+  if (
+    selectedAgent.value &&
+    (filters.length !== 2 ||
+      filters[0].attributeKey !== 'assignee_id' ||
+      filters[0].filterOperator !== 'equal_to' ||
+      filters[0].queryOperator !== 'and' ||
+      filters[0].values?.length !== 1 ||
+      filters[0].values[0]?.id !== selectedAgent.value ||
+      filters[1].attributeKey !== 'status' ||
+      filters[1].filterOperator !== 'equal_to' ||
+      filters[1].values?.length !== 1 ||
+      filters[1].values[0]?.id !== activeStatus.value)
+  ) {
+    selectedAgent.value = '';
+  }
+});
 </script>
 
 <template>
@@ -927,6 +1027,7 @@ watch(appliedFilters, () => resetBulkActions());
       :is-on-expanded-layout="isOnExpandedLayout"
       :conversation-stats="conversationStats"
       :is-list-loading="chatListLoading && !conversationList.length"
+      :show-filtered-status="!!selectedAgent"
       @add-folders="onClickOpenAddFoldersModal"
       @delete-folders="onClickOpenDeleteFoldersModal"
       @filters-modal="onToggleAdvanceFiltersModal"
@@ -962,6 +1063,18 @@ watch(appliedFilters, () => resetBulkActions());
       is-compact
       @chat-tab-change="updateAssigneeTab"
     />
+
+    <div v-if="showAgentSelector" class="px-3 py-2">
+      <label class="block mb-1 text-sm text-n-slate-11">
+        {{ $t('FILTER.ATTRIBUTES.ASSIGNEE_NAME') }}
+      </label>
+      <ComboBox
+        :model-value="selectedAgent"
+        :options="agentOptions"
+        :placeholder="$t('CHAT_LIST.FILTER_ALL')"
+        @update:model-value="onAgentChange"
+      />
+    </div>
 
     <p
       v-if="!chatListLoading && !conversationList.length"
