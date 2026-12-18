@@ -22,7 +22,6 @@ const router = useRouter();
 const contact = useMapGetter('contacts/getContactById');
 const uiFlags = useMapGetter('contacts/getUIFlags');
 
-const activeTab = ref('attributes');
 const contactMergeRef = ref(null);
 
 const isFetchingItem = computed(() => uiFlags.value.isFetchingItem);
@@ -39,12 +38,14 @@ const showSpinner = computed(
 const { t } = useI18n();
 
 const CONTACT_TABS_OPTIONS = [
+  { key: 'NOTES', value: 'notes' },
   { key: 'ATTRIBUTES', value: 'attributes' },
   { key: 'HISTORY', value: 'history' },
-  { key: 'NOTES', value: 'notes' },
   { key: 'MEDIA', value: 'media' },
   { key: 'MERGE', value: 'merge' },
 ];
+
+const activeTab = ref(CONTACT_TABS_OPTIONS[0].value);
 
 const tabs = computed(() => {
   return CONTACT_TABS_OPTIONS.map(tab => ({
@@ -133,7 +134,10 @@ onMounted(() => {
   fetchAttributes();
 });
 
-watch(contactId, fetchContact);
+watch(contactId, () => {
+  handleTabChange(CONTACT_TABS_OPTIONS[0]);
+  fetchContact();
+});
 </script>
 
 <template>
