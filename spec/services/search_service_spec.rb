@@ -61,6 +61,21 @@ describe SearchService do
     end
 
     context 'when contact search' do
+      it 'matches contact labels but not conversation labels and avoids duplicate note matches' do
+        conversation.update_labels(['priority'])
+        harry.update_labels(['priority-client'])
+        search = described_class.new(current_user: user, current_account: account, params: { q: 'PRIOR' }, search_type: 'Contact')
+
+        expect(search.perform[:contacts]).to eq([harry])
+
+        note = create(:note, contact: harry, content: 'High priority')
+        expect(search.perform[:contacts]).to eq([harry])
+
+        note.destroy!
+        harry.update_labels([])
+        expect(search.perform[:contacts]).to be_empty
+      end
+
       it 'matches current contact notes and stops matching edited or deleted notes' do
         note = create(:note, contact: harry, content: 'Interested in renting')
         params = { q: 'rent' }

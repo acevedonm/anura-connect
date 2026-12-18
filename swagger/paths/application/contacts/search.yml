@@ -2,7 +2,7 @@ get:
   tags:
     - Contacts
   operationId: contactSearch
-  description: Search contacts by contact details or contact notes (page size = 15).
+  description: Search contacts by contact details, notes or labels (page size = 15).
   summary: Search Contacts
   security:
     - userBearerAuth: []
@@ -13,7 +13,7 @@ get:
       in: query
       schema:
         type: string
-      description: Search by name, identifier, email, phone number or contact note content.
+      description: Search by name, identifier, email, phone number, contact note content or contact label name.
     - $ref: '#/components/parameters/contact_sort_param'
     - $ref: '#/components/parameters/page'
   responses:
