@@ -31,12 +31,12 @@ async function setup(t, scenario) {
   let reads = 0;
   t.mock.method(globalThis, 'fetch', async (url, options) => {
     calls.push([url, options.body && JSON.parse(options.body)]);
-    if (url.endsWith('/sessions'))
-      return Response.json({ id: 'session', status: 'idle' });
-    if (url.endsWith('/items')) {
+    if (url.endsWith('/agents/agent'))
+      return Response.json({ model: 'fixture', instructions: 'Test' });
+    if (url.endsWith('/responses')) {
       if (scenario === 'failure') return new Response(null, { status: 500 });
       return Response.json({
-        data: [
+        output: [
           {
             type: 'message',
             role: 'assistant',
@@ -98,7 +98,13 @@ test('sends one public reply for two deliveries', async t => {
   const { post, calls } = await setup(t);
   assert.equal(await post(), 202);
   assert.equal(await post(), 204);
-  assert.equal(calls[1][1].agent_id, 'agent');
+  assert.equal(calls[1][0], 'https://api.openai.com/v1/agents/agent');
+  assert.deepEqual(calls[2][1], {
+    model: 'fixture',
+    instructions: 'Test',
+    input: 'Hola',
+    store: false,
+  });
   assert.equal(calls.length, 5);
   assert.match(calls[4][0], /42\/messages$/);
   assert.deepEqual(calls[4][1], {

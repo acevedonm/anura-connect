@@ -1,9 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
-import { setTimeout as delay } from 'node:timers/promises';
 
 const anura = 'https://chatwoot-dev-4c64.up.railway.app/api/v1/accounts/1';
-const sessions = 'https://api.openai.com/v1/agents/sessions';
+const openai = 'https://api.openai.com/v1';
 const webhook = 'https://ia-prueba-dev.up.railway.app/webhook';
 const inbox = 4;
 const maxAgeSeconds = 300;
@@ -42,13 +41,10 @@ async function request(url, headers, data) {
     method: data ? 'POST' : 'GET',
     body: JSON.stringify(data),
     redirect: 'error',
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(url.endsWith('/responses') ? 45000 : 10000),
   });
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({}));
-    if (response.status === 403 && url === sessions && error?.message) {
-      console.error('Session access:', error.message.replace(/[A-Za-z0-9_-]{15,}/g, '[redacted]').slice(0, 450));
-    }
     const scopes = error?.message?.match(/(?:api|model)\.[a-z._-]+/gi) || [];
     const code = /^[\w-]{1,50}$/.test(error?.code || '') ? error.code : '';
     throw new Error(
@@ -65,27 +61,23 @@ async function request(url, headers, data) {
 }
 
 export async function answer(env, content) {
-  const headers = {
-    Authorization: 'Bearer ' + env.OPENAI_API_KEY,
-    'OpenAI-Beta': 'agents=v1',
-  };
-  const session = await request(sessions, headers, {
-    agent_id: env.AGENT_ID,
-    environment: { type: 'none' },
-    input: [{ role: 'user', content: [{ type: 'input_text', text: content }] }],
+  const headers = { Authorization: 'Bearer ' + env.OPENAI_API_KEY };
+  const agent = await request(
+    openai + '/agents/' + encodeURIComponent(env.AGENT_ID),
+    {
+      ...headers,
+      'OpenAI-Beta': 'agents=v1',
+    }
+  );
+  if (!agent.model || !agent.instructions)
+    throw new Error('Incomplete agent definition');
+  const { output } = await request(openai + '/responses', headers, {
+    model: agent.model,
+    instructions: agent.instructions,
+    input: content,
+    store: false,
   });
-  if (!session.id) throw new Error('Missing session ID');
-  const url = sessions + '/' + encodeURIComponent(session.id);
-  const deadline = Date.now() + 45000;
-  let current = session;
-  while (current.status !== 'idle' && Date.now() < deadline) {
-    if (['failed', 'terminated', 'cancelled'].includes(current.status)) break;
-    await delay(1500);
-    current = await request(url, headers);
-  }
-  if (current.status !== 'idle') throw new Error('Session unfinished');
-  const { data } = await request(url + '/items', headers);
-  const reply = data.find(
+  const reply = output.find(
     item =>
       item.type === 'message' &&
       item.role === 'assistant' &&
