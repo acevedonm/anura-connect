@@ -13,17 +13,27 @@ const maxPending = 10;
 function signed(headers, body, secret) {
   const time = headers['x-chatwoot-timestamp'];
   const signature = headers['x-chatwoot-signature'];
-  if (!/^\d{10}$/.test(time) || !/^sha256=[a-f0-9]{64}$/.test(signature)) return false;
+  if (!/^\d{10}$/.test(time) || !/^sha256=[a-f0-9]{64}$/.test(signature))
+    return false;
   if (Math.abs(Date.now() / 1000 - Number(time)) > maxAgeSeconds) return false;
-  const mac = createHmac('sha256', secret).update(time + '.').update(body).digest();
+  const mac = createHmac('sha256', secret)
+    .update(time + '.')
+    .update(body)
+    .digest();
   return timingSafeEqual(mac, Buffer.from(signature.slice(7), 'hex'));
 }
 
 function eligible(event) {
-  return event?.event === 'message_created' && event.account?.id === 1 &&
-    event.inbox?.id === inbox && event.message_type === 'incoming' &&
-    event.private === false && event.conversation?.status === 'pending' &&
-    Number.isSafeInteger(event.conversation.id) && Number.isSafeInteger(event.id);
+  return (
+    event?.event === 'message_created' &&
+    event.account?.id === 1 &&
+    event.inbox?.id === inbox &&
+    event.message_type === 'incoming' &&
+    event.private === false &&
+    event.conversation?.status === 'pending' &&
+    Number.isSafeInteger(event.conversation.id) &&
+    Number.isSafeInteger(event.id)
+  );
 }
 
 async function request(url, headers, data) {
@@ -38,7 +48,15 @@ async function request(url, headers, data) {
     const { error } = await response.json().catch(() => ({}));
     const scopes = error?.message?.match(/(?:api|model)\.[a-z._-]+/gi) || [];
     const code = /^[\w-]{1,50}$/.test(error?.code || '') ? error.code : '';
-    throw new Error([new URL(url).host, response.status, code, ...scopes].join(' '));
+    throw new Error(
+      [
+        new URL(url).host,
+        data ? 'POST' : 'GET',
+        response.status,
+        code,
+        ...scopes,
+      ].join(' ')
+    );
   }
   return response.json();
 }
@@ -64,10 +82,18 @@ export async function answer(env, content) {
   }
   if (current.status !== 'idle') throw new Error('Session unfinished');
   const { data } = await request(url + '/items', headers);
-  const reply = data.find(item => item.type === 'message' && item.role === 'assistant' &&
-    item.status === 'completed' && (!item.phase || item.phase === 'final_answer'));
-  const text = reply?.content.filter(part => part.type === 'output_text')
-    .map(part => part.text).join(' ').trim();
+  const reply = data.find(
+    item =>
+      item.type === 'message' &&
+      item.role === 'assistant' &&
+      item.status === 'completed' &&
+      (!item.phase || item.phase === 'final_answer')
+  );
+  const text = reply?.content
+    .filter(part => part.type === 'output_text')
+    .map(part => part.text)
+    .join(' ')
+    .trim();
   if (!text || text.length > 4000) throw new Error('No usable answer');
   return text;
 }
@@ -77,14 +103,23 @@ async function handle(env, event) {
   const auth = { api_access_token: env.BOT_TOKEN };
   async function stillAssigned() {
     const chat = await request(url, auth);
-    return chat.account_id === 1 && chat.inbox_id === inbox && chat.status === 'pending' &&
-      chat.meta?.assignee_type === 'AgentBot' && chat.meta.assignee?.outgoing_url === webhook &&
-      chat.messages?.[0]?.id === event.id;
+    return (
+      chat.account_id === 1 &&
+      chat.inbox_id === inbox &&
+      chat.status === 'pending' &&
+      chat.meta?.assignee_type === 'AgentBot' &&
+      chat.meta.assignee?.outgoing_url === webhook &&
+      chat.messages?.[0]?.id === event.id
+    );
   }
   if (!(await stillAssigned())) return;
   const text = typeof event.content === 'string' ? event.content.trim() : '';
   let reply;
-  if (text && text.length <= 4000 && !/\b(humano|operador|asesor|persona)\b/i.test(text)) {
+  if (
+    text &&
+    text.length <= 4000 &&
+    !/\b(humano|operador|asesor|persona)\b/i.test(text)
+  ) {
     try {
       reply = await answer(env, text);
     } catch (error) {
@@ -98,7 +133,9 @@ async function handle(env, event) {
     return;
   }
   await request(url + '/messages', auth, {
-    message_type: 'outgoing', private: false, content: reply,
+    message_type: 'outgoing',
+    private: false,
+    content: reply,
   });
   console.log('Reply accepted');
 }
@@ -106,8 +143,12 @@ async function handle(env, event) {
 export function server(env) {
   const seen = new Set();
   let pending = 0;
-  const ready = ['AGENT_ID', 'OPENAI_API_KEY', 'BOT_TOKEN', 'WEBHOOK_SECRET']
-    .every(name => env[name]);
+  const ready = [
+    'AGENT_ID',
+    'OPENAI_API_KEY',
+    'BOT_TOKEN',
+    'WEBHOOK_SECRET',
+  ].every(name => env[name]);
   return createServer(async (req, res) => {
     function end(code) {
       res.writeHead(code);
@@ -149,5 +190,7 @@ export function server(env) {
 
 if (import.meta.main) {
   server(process.env).listen(Number(process.env.PORT || 8080), '0.0.0.0');
-  import('./smoke.mjs').catch(error => console.error('Smoke failed', error.message));
+  import('./smoke.mjs').catch(error =>
+    console.error('Smoke failed', error.message)
+  );
 }
