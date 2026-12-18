@@ -26,8 +26,6 @@ defineProps({
   },
 });
 
-const emit = defineEmits(['create']);
-
 const createNewContactDialogRef = ref(null);
 
 const onClick = () => {
@@ -56,10 +54,7 @@ const onClick = () => {
     <template #actions>
       <div v-if="showButton">
         <Button :label="buttonLabel" icon="i-lucide-plus" @click="onClick" />
-        <CreateNewContactDialog
-          ref="createNewContactDialogRef"
-          @create="emit('create', $event)"
-        />
+        <CreateNewContactDialog ref="createNewContactDialogRef" />
       </div>
     </template>
   </EmptyStateLayout>

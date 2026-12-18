@@ -334,6 +334,32 @@ RSpec.describe 'Contacts API', type: :request do
         expect(response.body).not_to include(contact1.email)
       end
 
+      it 'matches partial contact labels once and excludes contacts in other accounts' do
+        contact1.update_labels(%w[ventas-norte ventas-sur])
+        create(:contact, :with_email).update_labels(['ventas-norte'])
+
+        get "/api/v1/accounts/#{account.id}/contacts/search",
+            params: { q: ' VENTAS ' },
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response.parsed_body['payload'].pluck('id')).to eq([contact1.id])
+      end
+
+      it 'returns a contact once for partial matches in multiple notes from this account' do
+        create(:note, contact: contact1, content: 'Interesado en comprar')
+        create(:note, contact: contact1, content: 'También interesado en alquilar')
+        create(:note, content: 'Interesado en vender')
+
+        get "/api/v1/accounts/#{account.id}/contacts/search",
+            params: { q: ' INTERES ' },
+            headers: admin.create_new_auth_token,
+            as: :json
+
+        expect(response.parsed_body['payload'].pluck('id')).to eq([contact1.id])
+        expect(response.body).not_to include('Interesado en comprar')
+      end
+
       it 'matches the contact ignoring the case in email' do
         get "/api/v1/accounts/#{account.id}/contacts/search",
             params: { q: 'Test@Test.com' },
