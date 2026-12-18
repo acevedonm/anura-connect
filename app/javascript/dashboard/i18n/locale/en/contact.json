@@ -157,6 +157,9 @@
       }
     },
     "SUCCESS_MESSAGE": "Contact saved successfully",
+          "LABELS_ERROR": "Contact saved, but the labels could not be added.",
+          "NOTE_ERROR": "Contact saved, but the note could not be added.",
+          "DETAILS_ERROR": "Contact saved, but the labels and note could not be added.",
     "ERROR_MESSAGE": "There was an error, please try again"
   },
   "NEW_CONVERSATION": {
