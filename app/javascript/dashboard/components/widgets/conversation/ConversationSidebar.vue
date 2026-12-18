@@ -45,6 +45,7 @@ const closeContactPanel = () => {
       () => closeContactPanel(),
       {
         ignore: [
+          'dialog[open]',
           'dialog.ProseMirror-prompt-backdrop',
           '[data-contact-sidebar-trigger]',
           '[data-popover-content]',
