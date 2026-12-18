@@ -12,6 +12,7 @@ const testState = vi.hoisted(() => ({
   route: {},
   uiSettings: null,
   updateUISettings: vi.fn(),
+  windowWidth: 1024,
 }));
 
 vi.mock('vue-router', async () => {
@@ -41,8 +42,9 @@ vi.mock('dashboard/composables/useUISettings', async () => {
     }),
   };
 });
-vi.mock('@vueuse/core', () => ({
-  useWindowSize: () => ({ width: ref(1024) }),
+vi.mock('@vueuse/core', async importOriginal => ({
+  ...(await importOriginal()),
+  useWindowSize: () => ({ width: ref(testState.windowWidth) }),
 }));
 vi.mock('dashboard/composables/store', async () => {
   const { ref: createRef } = await import('vue');
@@ -75,7 +77,6 @@ vi.mock('dashboard/composables/store', async () => {
 const mountComponent = () =>
   shallowMount(CopilotContainer, {
     global: {
-      directives: { onClickOutside: {} },
       stubs: {
         Copilot: {
           name: 'Copilot',
@@ -112,6 +113,7 @@ describe('CopilotContainer', () => {
     });
     testState.uiSettings.value = { is_copilot_panel_open: true };
     testState.updateUISettings.mockReset();
+    testState.windowWidth = 1024;
     testState.route.path = '/app/accounts/1/conversations/1';
     testState.refs.getSelectedChat.value = { id: 1 };
     testState.refs.getCurrentAccountId.value = 1;
@@ -119,6 +121,75 @@ describe('CopilotContainer', () => {
       accountId,
       flag
     ) => flag === 'captain_integration';
+  });
+
+  it.each(['pointer', 'keyboard'])(
+    'lets a contact header trigger replace Copilot with one settings update via %s',
+    async input => {
+      testState.windowWidth = 600;
+      testState.updateUISettings.mockImplementation(settings => {
+        testState.uiSettings.value = {
+          ...testState.uiSettings.value,
+          ...settings,
+        };
+      });
+      const wrapper = mountComponent();
+      const trigger = document.createElement('button');
+      trigger.dataset.contactSidebarTrigger = '';
+      trigger.innerHTML = '<span>Contact</span>';
+      trigger.addEventListener('click', () => {
+        testState.updateUISettings({
+          is_contact_sidebar_open: true,
+          is_copilot_panel_open: false,
+        });
+      });
+      document.body.appendChild(trigger);
+      await flushPromises();
+
+      try {
+        if (input === 'pointer') {
+          trigger.firstElementChild.dispatchEvent(
+            new MouseEvent('pointerdown', { bubbles: true })
+          );
+        }
+        trigger.firstElementChild.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            detail: input === 'pointer' ? 1 : 0,
+          })
+        );
+
+        expect(testState.updateUISettings).toHaveBeenCalledTimes(1);
+        expect(testState.uiSettings.value).toMatchObject({
+          is_contact_sidebar_open: true,
+          is_copilot_panel_open: false,
+        });
+      } finally {
+        trigger.remove();
+        wrapper.unmount();
+      }
+    }
+  );
+
+  it('still closes Copilot on an ordinary outside click on a small screen', async () => {
+    testState.windowWidth = 600;
+    const wrapper = mountComponent();
+    await flushPromises();
+
+    try {
+      document.body.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true })
+      );
+      document.body.dispatchEvent(
+        new MouseEvent('click', { bubbles: true, detail: 1 })
+      );
+      expect(testState.updateUISettings).toHaveBeenCalledWith({
+        is_contact_sidebar_open: false,
+        is_copilot_panel_open: false,
+      });
+    } finally {
+      wrapper.unmount();
+    }
   });
 
   it('does not load history when Copilot is unavailable', async () => {

@@ -343,7 +343,10 @@ onMounted(() => {
 <template>
   <div
     v-if="shouldShowCopilotPanel"
-    v-on-click-outside="() => closeCopilotPanel()"
+    v-on-click-outside="[
+      () => closeCopilotPanel(),
+      { ignore: ['[data-contact-sidebar-trigger]'] },
+    ]"
     class="bg-n-surface-2 h-full overflow-hidden flex-col fixed top-0 end-0 z-40 w-full max-w-sm transition-transform duration-300 ease-in-out border-s border-n-weak shadow-lg md:shadow-none"
     :class="[
       {
