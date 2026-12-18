@@ -142,6 +142,13 @@ describe('ChatList agent shortcut', () => {
     expect(mine.wrapper.findComponent(ComboBox).exists()).toBe(true);
 
     const admin = await createFixture();
+    expect(admin.wrapper.text()).toContain(
+      'CONVERSATION_SIDEBAR.ASSIGNEE_LABEL'
+    );
+    expect(admin.wrapper.findComponent(ComboBox).props()).toMatchObject({
+      compact: true,
+      ariaLabel: 'CONVERSATION_SIDEBAR.ASSIGNEE_LABEL',
+    });
     expect(admin.wrapper.findComponent(ComboBox).props('options')).toEqual([
       { value: '', label: 'CHAT_LIST.FILTER_ALL' },
       { value: 7, label: 'Ana' },

@@ -1064,14 +1064,19 @@ watch(appliedFilters, filters => {
       @chat-tab-change="updateAssigneeTab"
     />
 
-    <div v-if="showAgentSelector" class="px-3 py-2">
-      <label class="block mb-1 text-sm text-n-slate-11">
-        {{ $t('FILTER.ATTRIBUTES.ASSIGNEE_NAME') }}
-      </label>
+    <div
+      v-if="showAgentSelector"
+      class="flex items-center justify-between gap-3 px-4 py-1.5"
+    >
+      <span class="flex-shrink-0 text-sm text-n-slate-11">
+        {{ $t('CONVERSATION_SIDEBAR.ASSIGNEE_LABEL') }}
+      </span>
       <ComboBox
         :model-value="selectedAgent"
         :options="agentOptions"
         :placeholder="$t('CHAT_LIST.FILTER_ALL')"
+        :aria-label="$t('CONVERSATION_SIDEBAR.ASSIGNEE_LABEL')"
+        compact
         @update:model-value="onAgentChange"
       />
     </div>

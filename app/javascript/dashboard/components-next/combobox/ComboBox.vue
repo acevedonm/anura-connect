@@ -14,6 +14,8 @@ const props = defineProps({
       value.every(option => 'value' in option && 'label' in option),
   },
   placeholder: { type: String, default: '' },
+  ariaLabel: { type: String, default: '' },
+  compact: { type: Boolean, default: false },
   // Fallback label shown when the selected value is not in `options` yet
   // (e.g. API-backed lists that load lazily on open).
   displayLabel: { type: String, default: '' },
@@ -98,8 +100,10 @@ watch(
 <template>
   <div
     ref="comboboxRef"
-    class="relative w-full min-w-0"
+    class="relative min-w-0"
     :class="{
+      'w-full': !compact,
+      'w-fit max-w-full': compact,
       'cursor-not-allowed': disabled,
       'group/combobox': !disabled,
     }"
@@ -107,17 +111,24 @@ watch(
   >
     <OnClickOutside @trigger="open = false">
       <Button
-        variant="outline"
+        :variant="compact ? 'faded' : 'outline'"
         :color="hasError && !open ? 'ruby' : open ? 'blue' : 'slate'"
+        :size="compact ? 'sm' : 'md'"
         :label="selectedLabel"
+        :aria-label="ariaLabel ? `${ariaLabel}: ${selectedLabel}` : undefined"
+        :aria-expanded="compact ? open : undefined"
+        :aria-haspopup="compact ? 'listbox' : undefined"
         trailing-icon
         :disabled="disabled"
         no-animation
-        class="justify-between w-full !px-3 !py-2.5 text-n-slate-12 font-normal group-hover/combobox:border-n-slate-6 focus:outline-n-brand"
+        class="justify-between text-n-slate-12 focus:outline-n-brand"
         :class="{
+          'w-full !px-3 !py-2.5 font-normal group-hover/combobox:border-n-slate-6':
+            !compact,
+          'max-w-full !px-2.5': compact,
           focused: open,
           '[&:not(.focused)]:dark:outline-n-weak [&:not(.focused)]:hover:enabled:outline-n-slate-6 [&:not(.focused)]:dark:hover:enabled:outline-n-slate-6':
-            !hasError,
+            !hasError && !compact,
         }"
         :icon="open ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'"
         @click="toggleDropdown"
@@ -133,6 +144,7 @@ watch(
         :selected-values="selectedValue"
         :direction="direction"
         :loading="loading"
+        :class="{ 'end-0 min-w-56': compact }"
         @search="emit('search', $event)"
         @select="selectOption"
       />
