@@ -46,6 +46,9 @@ async function request(url, headers, data) {
   });
   if (!response.ok) {
     const { error } = await response.json().catch(() => ({}));
+    if (response.status === 403 && url === sessions && error?.message) {
+      console.error('Session access:', error.message.replace(/[A-Za-z0-9_-]{15,}/g, '[redacted]').slice(0, 450));
+    }
     const scopes = error?.message?.match(/(?:api|model)\.[a-z._-]+/gi) || [];
     const code = /^[\w-]{1,50}$/.test(error?.code || '') ? error.code : '';
     throw new Error(
