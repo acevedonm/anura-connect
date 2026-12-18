@@ -61,6 +61,23 @@ describe SearchService do
     end
 
     context 'when contact search' do
+      it 'matches current contact notes and stops matching edited or deleted notes' do
+        note = create(:note, contact: harry, content: 'Interested in renting')
+        params = { q: 'rent' }
+        search = described_class.new(current_user: user, current_account: account, params: params, search_type: 'Contact')
+
+        expect(search.perform[:contacts]).to eq([harry])
+
+        note.update!(content: 'Interested in buying')
+        expect(search.perform[:contacts]).to be_empty
+
+        note.update!(content: 'Interested in renting')
+        expect(search.perform[:contacts]).to eq([harry])
+
+        note.destroy!
+        expect(search.perform[:contacts]).to be_empty
+      end
+
       it 'searches across name, email, phone_number and identifier and returns in the order of contact last_activity_at' do
         # random contact
         create(:contact, account_id: account.id)
