@@ -38,6 +38,18 @@ describe('#ConversationAPI', () => {
       );
     });
 
+    it('loads and updates a private note in its conversation', () => {
+      messageAPI.getPrivateNote(12, 89);
+      expect(axiosMock.get).toHaveBeenCalledWith(
+        '/api/v1/conversations/12/private_notes/89'
+      );
+      messageAPI.updatePrivateNote(12, 89, 'Revised');
+      expect(axiosMock.patch).toHaveBeenCalledWith(
+        '/api/v1/conversations/12/private_notes/89',
+        { content: 'Revised' }
+      );
+    });
+
     it('#getPreviousMessages', () => {
       messageAPI.getPreviousMessages({
         conversationId: 12,
