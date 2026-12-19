@@ -26,6 +26,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  disableContactFields: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['update']);
@@ -282,7 +286,10 @@ defineExpose({
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex flex-col items-start gap-2">
+    <div
+      class="flex flex-col items-start gap-2"
+      :inert="disableContactFields ? '' : null"
+    >
       <span class="py-1 text-sm font-medium text-n-slate-12">
         {{
           isNewContact
@@ -346,7 +353,10 @@ defineExpose({
       </div>
     </div>
     <slot />
-    <div class="flex flex-col items-start gap-2">
+    <div
+      class="flex flex-col items-start gap-2"
+      :inert="disableContactFields ? '' : null"
+    >
       <span class="py-1 text-sm font-medium text-n-slate-12">
         {{ t('CONTACTS_LAYOUT.CARD.SOCIAL_MEDIA.TITLE') }}
       </span>

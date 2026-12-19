@@ -3,9 +3,36 @@ import { createStore } from 'vuex';
 import { useAlert } from 'dashboard/composables';
 import { DuplicateContactException } from 'shared/helpers/CustomErrors';
 import CreateNewContactDialog from '../CreateNewContactDialog.vue';
+import ContactsForm from '../ContactsForm.vue';
 
 vi.mock('dashboard/composables', () => ({ useAlert: vi.fn() }));
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: key => key }) }));
+vi.mock('dashboard/composables/useAccount', () => ({
+  useAccount: () => ({
+    currentAccount: { value: null },
+    isCloudFeatureEnabled: vi.fn(),
+  }),
+}));
+
+describe('ContactsForm partial save state', () => {
+  it('locks contact fields without locking the detail slot', async () => {
+    const form = mount(ContactsForm, {
+      props: { isNewContact: true },
+      slots: { default: '<textarea data-test="detail"></textarea>' },
+      global: {
+        stubs: ['Input', 'ComboBox', 'PhoneNumberInput', 'CompanySelector'],
+      },
+    });
+
+    expect(form.findAll('[inert]')).toHaveLength(0);
+    await form.setProps({ disableContactFields: true });
+    expect(form.findAll('[inert]')).toHaveLength(2);
+    expect(
+      form.get('[data-test="detail"]').element.closest('[inert]')
+    ).toBeNull();
+    form.unmount();
+  });
+});
 
 describe('CreateNewContactDialog', () => {
   let wrapper;
@@ -35,6 +62,9 @@ describe('CreateNewContactDialog', () => {
           ContactsForm: {
             name: 'ContactsForm',
             template: '<div><slot /></div>',
+            setup() {
+              return { isFormInvalid: false };
+            },
           },
         },
       },
@@ -119,21 +149,115 @@ describe('CreateNewContactDialog', () => {
     [false, true, 'NOTE_ERROR'],
     [true, true, 'DETAILS_ERROR'],
   ])(
-    'reports failures for labels=%s and note=%s',
+    'keeps the failed details and retries only failed writes for labels=%s and note=%s',
     async (labelsFail, noteFails, message) => {
       await fillDetails();
+      const attempts = new Map();
       dispatch.mockImplementation(async action => {
         if (action === 'contacts/create') return { id: 42 };
-        if (action === 'contactLabels/update' ? labelsFail : noteFails)
-          throw new Error();
+        const shouldFail =
+          action === 'contactLabels/update' ? labelsFail : noteFails;
+        const attempt = attempts.get(action) || 0;
+        attempts.set(action, attempt + 1);
+        if (shouldFail && attempt === 0) throw new Error();
         return undefined;
       });
+
       await submit();
-      expect(dispatch).toHaveBeenCalledTimes(3);
+      expect(close).not.toHaveBeenCalled();
+      expect(wrapper.get('[role="alert"]').text()).toBe(
+        `CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.${message}`
+      );
+      expect(wrapper.get('textarea').element.value.trim()).toBe(
+        'Call tomorrow'
+      );
+
+      await submit();
+
+      expect(
+        dispatch.mock.calls.filter(([action]) => action === 'contacts/create')
+      ).toHaveLength(1);
+      const labelCalls = dispatch.mock.calls.filter(
+        ([action]) => action === 'contactLabels/update'
+      );
+      expect(labelCalls.map(([, params]) => params)).toEqual(
+        Array(labelsFail ? 2 : 1).fill({
+          contactId: 42,
+          labels: ['vip', 'sales'],
+        })
+      );
+      const noteCalls = dispatch.mock.calls.filter(
+        ([action]) => action === 'contactNotes/create'
+      );
+      expect(noteCalls.map(([, params]) => params)).toEqual(
+        Array(noteFails ? 2 : 1).fill({
+          contactId: 42,
+          content: 'Call tomorrow',
+        })
+      );
       expect(close).toHaveBeenCalledOnce();
       expect(useAlert).toHaveBeenCalledWith(
-        `CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.${message}`
+        'CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.SUCCESS_MESSAGE'
       );
     }
   );
+
+  it('only allows editing the failed note after labels were saved', async () => {
+    await fillDetails();
+    dispatch.mockImplementation(async action => {
+      if (action === 'contacts/create') return { id: 42 };
+      if (action === 'contactNotes/create') throw new Error();
+      return undefined;
+    });
+    await submit();
+
+    const labelSelector = wrapper.getComponent({
+      name: 'TagMultiSelectComboBox',
+    });
+    expect(labelSelector.props('disabled')).toBe(true);
+    expect(labelSelector.element.closest('[inert]')).not.toBeNull();
+    expect(wrapper.get('textarea').element.disabled).toBe(false);
+    expect(form.attributes('inert')).toBeUndefined();
+    expect(form.attributes('disable-contact-fields')).toBe('true');
+
+    await wrapper.get('textarea').setValue('Updated note');
+    dispatch.mockResolvedValue(undefined);
+    await submit();
+    expect(dispatch.mock.calls.at(-1)).toEqual([
+      'contactNotes/create',
+      { contactId: 42, content: 'Updated note' },
+    ]);
+    expect(
+      dispatch.mock.calls.filter(
+        ([action]) => action === 'contactLabels/update'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('only allows editing failed labels after the note was saved', async () => {
+    await fillDetails();
+    dispatch.mockImplementation(async action => {
+      if (action === 'contacts/create') return { id: 42 };
+      if (action === 'contactLabels/update') throw new Error();
+      return undefined;
+    });
+    await submit();
+
+    const labelSelector = wrapper.getComponent({
+      name: 'TagMultiSelectComboBox',
+    });
+    expect(labelSelector.props('disabled')).toBe(false);
+    expect(labelSelector.element.closest('[inert]')).toBeNull();
+    expect(wrapper.get('textarea').element.disabled).toBe(true);
+    await wrapper.get('[role="option"]').trigger('click');
+    dispatch.mockResolvedValue(undefined);
+    await submit();
+    expect(dispatch.mock.calls.at(-1)).toEqual([
+      'contactLabels/update',
+      { contactId: 42, labels: ['sales'] },
+    ]);
+    expect(
+      dispatch.mock.calls.filter(([action]) => action === 'contactNotes/create')
+    ).toHaveLength(1);
+  });
 });
