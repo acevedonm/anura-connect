@@ -93,7 +93,8 @@ export async function answer(env, content) {
   return text;
 }
 
-async function handle(env, event) {
+async function handle(env, event, history) {
+  const id = event.conversation.id;
   const url = anura + '/conversations/' + event.conversation.id;
   const auth = { api_access_token: env.BOT_TOKEN };
   async function stillAssigned() {
@@ -116,13 +117,16 @@ async function handle(env, event) {
     !/\b(humano|operador|asesor|persona)\b/i.test(text)
   ) {
     try {
-      reply = await answer(env, text);
+      const turns = history.get(id)?.turns ?? [];
+      reply = await answer(env, [...turns, { role: 'user', content: text }]);
     } catch (error) {
       console.error('Agent failed', error.message);
     }
   }
   if (!(await stillAssigned())) return;
   if (!reply) {
+    clearTimeout(history.get(id)?.timer);
+    history.delete(id);
     await request(url + '/toggle_status', auth, { status: 'open' });
     console.log('Handed off');
     return;
@@ -132,10 +136,21 @@ async function handle(env, event) {
     private: false,
     content: reply,
   });
+  const previous = history.get(id);
+  clearTimeout(previous?.timer);
+  history.set(id, {
+    timer: setTimeout(() => history.delete(id), 30 * 60 * 1000).unref(),
+    turns: [
+      ...(previous?.turns ?? []).slice(-10),
+      { role: 'user', content: text },
+      { role: 'assistant', content: reply },
+    ],
+  });
   console.log('Reply accepted');
 }
 
 export function server(env) {
+  const history = new Map();
   const seen = new Set();
   let pending = 0;
   const ready = [
@@ -171,7 +186,7 @@ export function server(env) {
       pending += 1;
       end(202);
       try {
-        await handle(env, event);
+        await handle(env, event, history);
       } catch (error) {
         console.error('Anura request failed', error.message);
       } finally {

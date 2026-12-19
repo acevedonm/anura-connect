@@ -51,7 +51,7 @@ async function setup(t, scenario) {
     return Response.json({
       account_id: 1,
       inbox_id: 4,
-      messages: [{ id: 123 }],
+      messages: [{ id: Array.isArray(scenario) ? scenario[0] : 123 }],
       status: scenario === 'human' && reads > 1 ? 'open' : 'pending',
       meta: { assignee_type: 'AgentBot', assignee: { outgoing_url: webhook } },
     });
@@ -102,7 +102,7 @@ test('sends one public reply for two deliveries', async t => {
   assert.deepEqual(calls[2][1], {
     model: 'fixture',
     instructions: 'Test',
-    input: 'Hola',
+    input: [{ role: 'user', content: 'Hola' }],
     store: false,
   });
   assert.equal(calls.length, 5);
@@ -112,6 +112,34 @@ test('sends one public reply for two deliveries', async t => {
     private: false,
     message_type: 'outgoing',
   });
+});
+
+test('keeps context in one chat only and clears it on handoff', async t => {
+  const latest = [123];
+  const { post, calls } = await setup(t, latest);
+  async function incoming(id, content, conversationId = 42) {
+    latest[0] = id;
+    await post({
+      id,
+      content,
+      conversation: { id: conversationId, status: 'pending' },
+    });
+  }
+  await incoming(123, 'Busco casa en Luján');
+  await incoming(124, 'Con patio');
+  await incoming(125, 'Hola', 43);
+  await incoming(126, 'Quiero un operador');
+  await incoming(127, 'Otra consulta');
+  const inputs = calls
+    .filter(([url]) => url.endsWith('/responses'))
+    .map(([, body]) => body.input);
+  assert.deepEqual(inputs[1], [
+    { role: 'user', content: 'Busco casa en Luján' },
+    { role: 'assistant', content: 'Buen día' },
+    { role: 'user', content: 'Con patio' },
+  ]);
+  assert.deepEqual(inputs[2], [{ role: 'user', content: 'Hola' }]);
+  assert.deepEqual(inputs[3], [{ role: 'user', content: 'Otra consulta' }]);
 });
 
 test('does not interrupt a human', async t => {
