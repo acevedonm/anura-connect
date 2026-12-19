@@ -131,9 +131,10 @@ class MessageApi extends ApiClient {
   }
 
   updatePrivateNote(conversationId, noteId, content) {
-    return axios.patch(`${this.url}/${conversationId}/private_notes/${noteId}`, {
-      content,
-    });
+    return axios.patch(
+      `${this.url}/${conversationId}/private_notes/${noteId}`,
+      { content }
+    );
   }
 
   getPreviousMessages({ conversationId, after, before }) {

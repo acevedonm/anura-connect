@@ -64,28 +64,49 @@ const title = computed(() => {
     : label;
 });
 
-async function loadNotes(before) {
+async function loadNotes(before, preserveLoaded = false) {
   retry.value = null;
-  if (!before) {
+  const loadedCount = preserveLoaded ? notes.value.length : 0;
+  if (!before && !preserveLoaded) {
     notes.value = [];
     total.value = null;
     hasMore.value = false;
   }
   try {
-    const result = await run(signal =>
-      MessageApi.getPrivateNotes(props.conversationId, {
-        q: search.value || undefined,
-        before,
-        signal,
-      })
-    );
+    const result = await run(async signal => {
+      const loadedNotes = [];
+      let firstPageTotal;
+      const fetchPage = async cursor => {
+        const { data } = await MessageApi.getPrivateNotes(
+          props.conversationId,
+          {
+            q: search.value || undefined,
+            before: cursor,
+            signal,
+          }
+        );
+        if (signal.aborted) return undefined;
+        if (!cursor) firstPageTotal = data.total;
+        loadedNotes.push(...data.notes);
+        const nextCursor = data.notes.at(-1)?.id;
+        if (data.has_more && nextCursor && loadedNotes.length < loadedCount) {
+          return fetchPage(nextCursor);
+        }
+        return {
+          notes: loadedNotes,
+          hasMore: data.has_more,
+          total: firstPageTotal,
+        };
+      };
+      return fetchPage(before);
+    });
     if (!result) return;
-    const { data } = result;
-    notes.value.push(...data.notes);
-    hasMore.value = data.has_more;
-    if (!before) total.value = data.total;
+    if (before) notes.value.push(...result.notes);
+    else notes.value = result.notes;
+    hasMore.value = result.hasMore;
+    if (!before) total.value = result.total;
   } catch {
-    retry.value = () => loadNotes(before);
+    retry.value = () => loadNotes(before, preserveLoaded);
   }
 }
 
@@ -106,7 +127,7 @@ const unsubscribe = store.subscribe(({ type, payload }) => {
     payload.conversation_id === props.conversationId &&
     Number.isInteger(payload.id)
   ) {
-    loadNotes();
+    loadNotes(undefined, true);
   }
 });
 onUnmounted(unsubscribe);

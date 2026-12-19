@@ -77,55 +77,55 @@ RSpec.describe 'Conversation private notes', type: :request do
         get url, headers: headers, params: filters
         expect(response).to have_http_status(:unprocessable_entity)
       end
+    end
 
-      it 'loads full content and edits a private note without losing other attributes' do
-        reply = create(:message, **attributes, content: 'Earlier')
-        note = create(:message, **attributes, content: 'a' * 400,
-                                              content_attributes: { in_reply_to: reply.id, translations: { es: 'old' } })
+    it 'loads full content and edits a private note without losing other attributes' do
+      reply = create(:message, **attributes, content: 'Earlier')
+      note = create(:message, **attributes, content: 'a' * 400,
+                                            content_attributes: { in_reply_to: reply.id, translations: { es: 'old' } })
 
-        get "#{url}/#{note.id}", headers: headers
-        expect(response.parsed_body['content']).to eq('a' * 400)
+      get "#{url}/#{note.id}", headers: headers
+      expect(response.parsed_body['content']).to eq('a' * 400)
 
-        patch "#{url}/#{note.id}", headers: headers, params: { content: 'Updated' }, as: :json
-        expect(response).to have_http_status(:ok)
-        expect(response.parsed_body).to include('id' => note.id, 'content' => 'Updated', 'conversation_id' => conversation.display_id)
-        expect(note.reload.content).to eq('Updated')
-        expect(note.processed_message_content).to eq('Updated')
-        expect(note.content_attributes).to include('in_reply_to' => reply.id)
-        expect(note.content_attributes).not_to have_key('translations')
-      end
+      patch "#{url}/#{note.id}", headers: headers, params: { content: 'Updated' }, as: :json
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to include('id' => note.id, 'content' => 'Updated', 'conversation_id' => conversation.display_id)
+      expect(note.reload.content).to eq('Updated')
+      expect(note.processed_message_content).to eq('Updated')
+      expect(note.content_attributes).to include('in_reply_to' => reply.id)
+      expect(note.content_attributes).not_to have_key('translations')
+    end
 
-      it 'rejects invalid content and leaves the note unchanged' do
-        note = create(:message, **attributes, content: 'Original')
-        [nil, '', '  ', ['text'], 'x' * 150_001].each do |content|
-          patch "#{url}/#{note.id}", headers: headers, params: { content: content }, as: :json
-          expect(response).to have_http_status(:unprocessable_entity)
-          expect(note.reload.content).to eq('Original')
-        end
-      end
-
-      it 'does not expose or edit public, deleted, activity or other conversation messages' do
-        other = create(:conversation, account: account, inbox: inbox)
-        notes = [
-          create(:message, **attributes, private: false),
-          create(:message, **attributes, content_attributes: { deleted: true }),
-          create(:message, **attributes, message_type: :activity),
-          create(:message, **attributes, conversation: other)
-        ]
-        notes.each do |note|
-          get "#{url}/#{note.id}", headers: headers
-          expect(response).to have_http_status(:not_found)
-          patch "#{url}/#{note.id}", headers: headers, params: { content: 'Changed' }, as: :json
-          expect(response).to have_http_status(:not_found)
-        end
-      end
-
-      it 'rejects edits to a private note without text' do
-        note = create(:message, **attributes, content: nil)
-        patch "#{url}/#{note.id}", headers: headers, params: { content: 'Changed' }, as: :json
+    it 'rejects invalid content and leaves the note unchanged' do
+      note = create(:message, **attributes, content: 'Original')
+      [nil, '', '  ', ['text'], 'x' * 150_001].each do |content|
+        patch "#{url}/#{note.id}", headers: headers, params: { content: content }, as: :json
         expect(response).to have_http_status(:unprocessable_entity)
-        expect(note.reload.content).to be_nil
+        expect(note.reload.content).to eq('Original')
       end
+    end
+
+    it 'does not expose or edit public, deleted, activity or other conversation messages' do
+      other = create(:conversation, account: account, inbox: inbox)
+      notes = [
+        create(:message, **attributes, private: false),
+        create(:message, **attributes, content_attributes: { deleted: true }),
+        create(:message, **attributes, message_type: :activity),
+        create(:message, **attributes, conversation: other)
+      ]
+      notes.each do |note|
+        get "#{url}/#{note.id}", headers: headers
+        expect(response).to have_http_status(:not_found)
+        patch "#{url}/#{note.id}", headers: headers, params: { content: 'Changed' }, as: :json
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
+    it 'rejects edits to a private note without text' do
+      note = create(:message, **attributes, content: nil)
+      patch "#{url}/#{note.id}", headers: headers, params: { content: 'Changed' }, as: :json
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(note.reload.content).to be_nil
     end
   end
 end

@@ -107,7 +107,10 @@ describe('PrivateNotes', () => {
       });
     renderPanel();
     await flushPromises();
-    await wrapper.findAll('button').at(-1).trigger('click');
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'SEARCH.LOAD_MORE')
+      .trigger('click');
     await flushPromises();
     expect(MessageApi.getPrivateNotes).toHaveBeenLastCalledWith(
       5,
@@ -191,12 +194,73 @@ describe('PrivateNotes', () => {
     expect(wrapper.text()).toContain('CONVERSATION.SEARCH.NO_MATCHING_RESULTS');
   });
 
+  it('keeps older pages visible when a note is updated or deleted', async () => {
+    const older = { ...note, id: 7, content: 'Older note' };
+    const oldest = { ...note, id: 6, content: 'Oldest note' };
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 3, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: { notes: [older, oldest], has_more: false },
+      });
+    const store = renderPanel();
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'SEARCH.LOAD_MORE')
+      .trigger('click');
+    await flushPromises();
+
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 3, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          notes: [{ ...older, content: 'Revised' }, oldest],
+          has_more: false,
+        },
+      });
+    store.commit('ADD_MESSAGE', {
+      ...older,
+      content: 'Revised',
+      private: true,
+      conversation_id: 5,
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Revised');
+    expect(wrapper.findAll('time')).toHaveLength(3);
+
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 2, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: { notes: [oldest], has_more: false },
+      });
+    store.commit('ADD_MESSAGE', {
+      ...older,
+      private: true,
+      conversation_id: 5,
+      content_attributes: { deleted: true },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Revised');
+    expect(wrapper.text()).toContain('Oldest note');
+    expect(wrapper.findAll('time')).toHaveLength(2);
+    expect(wrapper.text()).toContain('(2)');
+  });
+
   it('lets the agent retry a failed request', async () => {
     MessageApi.getPrivateNotes.mockRejectedValueOnce(new Error('offline'));
     renderPanel();
     await flushPromises();
     expect(wrapper.text()).toContain('CONVERSATION.TRY_AGAIN');
-    await wrapper.findAll('button').at(-1).trigger('click');
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'CONVERSATION.TRY_AGAIN')
+      .trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain(note.content);
   });
@@ -259,7 +323,10 @@ describe('PrivateNotes', () => {
     await flushPromises();
     expect(wrapper.find('[aria-label$=".EDIT"]').exists()).toBe(false);
     await wrapper.get('[aria-label$=".DELETE"]').trigger('click');
-    expect(dispatch).not.toHaveBeenCalledWith('deleteMessage', expect.anything());
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'deleteMessage',
+      expect.anything()
+    );
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(dispatch).toHaveBeenCalledWith('deleteMessage', {
