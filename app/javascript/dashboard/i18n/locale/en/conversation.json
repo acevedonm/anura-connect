@@ -398,6 +398,15 @@
       "REMOVE": "Remove",
       "ASSIGN": "Assign"
     },
+    "PRIVATE_NOTE_ACTIONS": {
+      "EDIT": "Edit private note",
+      "DELETE": "Delete private note",
+      "DELETE_CONFIRM": "This note will be deleted for everyone on your team.",
+      "SAVE": "Save note",
+      "LOAD_ERROR": "Could not load this note. Try again.",
+      "UPDATE_ERROR": "Could not save this note. Try again.",
+      "DELETE_ERROR": "Could not delete this note. Try again."
+    },
     "CONTEXT_MENU": {
       "COPY": "Copy",
       "REPLY_TO": "Reply to this message",

@@ -6,7 +6,18 @@ import { BUS_EVENTS } from 'shared/constants/busEvents';
 import PrivateNotes from './PrivateNotes.vue';
 
 vi.mock('dashboard/api/inbox/message', () => ({
-  default: { getPrivateNotes: vi.fn() },
+  default: {
+    getPrivateNotes: vi.fn(),
+    getPrivateNote: vi.fn(),
+    updatePrivateNote: vi.fn(),
+  },
+}));
+vi.mock('dashboard/components-next/Editor/Editor.vue', () => ({
+  default: {
+    props: ['modelValue'],
+    template:
+      '<textarea :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
+  },
 }));
 
 const note = {
@@ -14,10 +25,12 @@ const note = {
   created_at: 1700000000,
   author: 'Alex',
   content: 'Refund approved',
+  editable: true,
 };
 const page = { data: { total: 1, notes: [note], has_more: false } };
 let wrapper;
 const fetchPreviousMessages = vi.fn();
+const deleteMessage = vi.fn();
 
 function renderPanel(open = true) {
   const store = createStore({
@@ -29,6 +42,8 @@ function renderPanel(open = true) {
     mutations: { ADD_MESSAGE: vi.fn() },
     actions: {
       fetchPreviousMessages,
+      deleteMessage,
+      updateMessage: ({ commit }, message) => commit('ADD_MESSAGE', message),
       updateUISettings: ({ state }, { uiSettings }) => {
         state.open = uiSettings.is_private_notes_open;
       },
@@ -42,9 +57,13 @@ function renderPanel(open = true) {
         EmojiOrIcon: true,
         FluentIcon: true,
         Button: { props: ['label'], template: '<button>{{ label }}</button>' },
+        OnClickOutside: { template: '<div><slot /></div>' },
+        TeleportWithDirection: { template: '<div><slot /></div>' },
       },
     },
   });
+  wrapper.get('dialog').element.showModal = vi.fn();
+  wrapper.get('dialog').element.close = vi.fn();
   return store;
 }
 
@@ -52,6 +71,9 @@ describe('PrivateNotes', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     MessageApi.getPrivateNotes.mockResolvedValue(page);
+    MessageApi.getPrivateNote.mockResolvedValue({
+      data: { content: note.content },
+    });
   });
 
   afterEach(() => {
@@ -85,7 +107,10 @@ describe('PrivateNotes', () => {
       });
     renderPanel();
     await flushPromises();
-    await wrapper.findAll('button').at(-1).trigger('click');
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'SEARCH.LOAD_MORE')
+      .trigger('click');
     await flushPromises();
     expect(MessageApi.getPrivateNotes).toHaveBeenLastCalledWith(
       5,
@@ -169,13 +194,179 @@ describe('PrivateNotes', () => {
     expect(wrapper.text()).toContain('CONVERSATION.SEARCH.NO_MATCHING_RESULTS');
   });
 
+  it('keeps older pages visible when a note is updated or deleted', async () => {
+    const older = { ...note, id: 7, content: 'Older note' };
+    const oldest = { ...note, id: 6, content: 'Oldest note' };
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 3, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: { notes: [older, oldest], has_more: false },
+      });
+    const store = renderPanel();
+    await flushPromises();
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'SEARCH.LOAD_MORE')
+      .trigger('click');
+    await flushPromises();
+
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 3, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          notes: [{ ...older, content: 'Revised' }, oldest],
+          has_more: false,
+        },
+      });
+    store.commit('ADD_MESSAGE', {
+      ...older,
+      content: 'Revised',
+      private: true,
+      conversation_id: 5,
+    });
+    await flushPromises();
+    expect(wrapper.text()).toContain('Revised');
+    expect(wrapper.findAll('time')).toHaveLength(3);
+
+    MessageApi.getPrivateNotes
+      .mockResolvedValueOnce({
+        data: { notes: [note], total: 2, has_more: true },
+      })
+      .mockResolvedValueOnce({
+        data: { notes: [oldest], has_more: false },
+      });
+    store.commit('ADD_MESSAGE', {
+      ...older,
+      private: true,
+      conversation_id: 5,
+      content_attributes: { deleted: true },
+    });
+    await flushPromises();
+    expect(wrapper.text()).not.toContain('Revised');
+    expect(wrapper.text()).toContain('Oldest note');
+    expect(wrapper.findAll('time')).toHaveLength(2);
+    expect(wrapper.text()).toContain('(2)');
+  });
+
   it('lets the agent retry a failed request', async () => {
     MessageApi.getPrivateNotes.mockRejectedValueOnce(new Error('offline'));
     renderPanel();
     await flushPromises();
     expect(wrapper.text()).toContain('CONVERSATION.TRY_AGAIN');
-    await wrapper.findAll('button').at(-1).trigger('click');
+    await wrapper
+      .findAll('button')
+      .find(button => button.text() === 'CONVERSATION.TRY_AGAIN')
+      .trigger('click');
     await flushPromises();
     expect(wrapper.text()).toContain(note.content);
+  });
+
+  it('loads the full note before editing and updates the conversation', async () => {
+    const fullContent = 'Long note '.repeat(60);
+    MessageApi.getPrivateNote.mockResolvedValueOnce({
+      data: { content: fullContent },
+    });
+    MessageApi.updatePrivateNote.mockResolvedValueOnce({
+      data: { ...note, content: 'Revised', private: true, conversation_id: 5 },
+    });
+    const store = renderPanel();
+    const dispatch = vi.spyOn(store, 'dispatch');
+    await flushPromises();
+    await wrapper.get('[aria-label$=".EDIT"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('textarea').element.value).toBe(fullContent);
+    expect(wrapper.get('form [type="submit"]').element.disabled).toBe(true);
+    await wrapper.get('textarea').setValue('Revised');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(MessageApi.updatePrivateNote).toHaveBeenCalledWith(5, 14, 'Revised');
+    expect(dispatch).toHaveBeenCalledWith(
+      'updateMessage',
+      expect.objectContaining({ content: 'Revised' })
+    );
+  });
+
+  it('keeps the draft on failure and permits retry', async () => {
+    MessageApi.updatePrivateNote
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({
+        data: { ...note, private: true, conversation_id: 5 },
+      });
+    renderPanel();
+    await flushPromises();
+    await wrapper.get('[aria-label$=".EDIT"]').trigger('click');
+    await flushPromises();
+    await wrapper.get('textarea').setValue('Draft');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain('UPDATE_ERROR');
+    expect(wrapper.get('textarea').element.value).toBe('Draft');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(MessageApi.updatePrivateNote).toHaveBeenCalledTimes(2);
+  });
+
+  it('deletes only after confirmation and preserves attachment-only notes', async () => {
+    MessageApi.getPrivateNotes.mockResolvedValueOnce({
+      data: {
+        notes: [{ ...note, content: null, editable: false }],
+        total: 1,
+        has_more: false,
+      },
+    });
+    const store = renderPanel();
+    const dispatch = vi.spyOn(store, 'dispatch');
+    await flushPromises();
+    expect(wrapper.find('[aria-label$=".EDIT"]').exists()).toBe(false);
+    await wrapper.get('[aria-label$=".DELETE"]').trigger('click');
+    expect(dispatch).not.toHaveBeenCalledWith(
+      'deleteMessage',
+      expect.anything()
+    );
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(dispatch).toHaveBeenCalledWith('deleteMessage', {
+      conversationId: 5,
+      messageId: 14,
+    });
+  });
+
+  it('retries loading a note without editing the truncated preview', async () => {
+    MessageApi.getPrivateNote.mockRejectedValueOnce(new Error('offline'));
+    renderPanel();
+    await flushPromises();
+    await wrapper.get('[aria-label$=".EDIT"]').trigger('click');
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain('LOAD_ERROR');
+    expect(wrapper.find('textarea').exists()).toBe(false);
+    await wrapper
+      .get('form')
+      .findAll('button')
+      .find(button => button.text() === 'CONVERSATION.TRY_AGAIN')
+      .trigger('click');
+    await flushPromises();
+    expect(wrapper.get('textarea').element.value).toBe(note.content);
+  });
+
+  it('keeps the confirmation open after a failed deletion and retries', async () => {
+    deleteMessage.mockRejectedValueOnce(new Error('offline'));
+    const store = renderPanel();
+    const dispatch = vi.spyOn(store, 'dispatch');
+    await flushPromises();
+    await wrapper.get('[aria-label$=".DELETE"]').trigger('click');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(wrapper.get('[role="alert"]').text()).toContain('DELETE_ERROR');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(dispatch).toHaveBeenCalledWith('deleteMessage', {
+      conversationId: 5,
+      messageId: 14,
+    });
+    expect(deleteMessage).toHaveBeenCalledTimes(2);
   });
 });

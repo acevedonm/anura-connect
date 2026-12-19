@@ -12,7 +12,25 @@ class Api::V1::Accounts::Conversations::PrivateNotesController < Api::V1::Accoun
     render json: { notes: page.first(PAGE_SIZE).map { |note| preview(note) }, has_more: page.size > PAGE_SIZE, total: total }.compact
   end
 
+  def show
+    render json: { content: note.content }
+  end
+
+  def update
+    content = params[:content]
+    return head :unprocessable_entity unless content.is_a?(String) && content.present? && content.length <= 150_000
+    return head :unprocessable_entity unless note.text? && note.content.present?
+
+    attributes = note.content_attributes.except('translations', 'translation_provider', 'translation_failed', 'source_language')
+    note.update!(content: content, content_attributes: attributes)
+    render json: note.push_event_data
+  end
+
   private
+
+  def note
+    @note ||= @conversation.messages.private_notes.find(params[:id])
+  end
 
   def valid_filters?
     return false if params.key?(:q) && (!params[:q].is_a?(String) || params[:q].length > MAX_QUERY_LENGTH)
@@ -34,6 +52,7 @@ class Api::V1::Accounts::Conversations::PrivateNotesController < Api::V1::Accoun
   end
 
   def preview(note)
-    { id: note.id, content: note.content&.truncate(PREVIEW_LENGTH), author: note.sender&.name, created_at: note.created_at.to_i }
+    { id: note.id, content: note.content&.truncate(PREVIEW_LENGTH), author: note.sender&.name, created_at: note.created_at.to_i,
+      editable: note.text? && note.content.present? }
   end
 end
