@@ -455,10 +455,6 @@ const handleSort = async ({ sort, order }) => {
     : fetchContacts());
 };
 
-const createContact = async contact => {
-  await store.dispatch('contacts/create', contact);
-};
-
 watch(hasSelection, value => {
   if (!value) {
     bulkDeleteDialogRef.value?.close?.();
@@ -584,7 +580,6 @@ onMounted(async () => {
           :title="t('CONTACTS_LAYOUT.EMPTY_STATE.TITLE')"
           :subtitle="t('CONTACTS_LAYOUT.EMPTY_STATE.SUBTITLE')"
           :button-label="t('CONTACTS_LAYOUT.EMPTY_STATE.BUTTON_LABEL')"
-          @create="createContact"
         />
 
         <div

@@ -26,6 +26,10 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  disableContactFields: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 const emit = defineEmits(['update']);
@@ -264,10 +268,6 @@ const resetValidation = () => {
   v$.value.$reset();
 };
 
-const resetForm = () => {
-  Object.assign(state, defaultState);
-};
-
 watch(
   () => [props.contactData?.id, props.contactData?.companyId],
   ([id]) => {
@@ -281,15 +281,21 @@ defineExpose({
   state,
   resetValidation,
   isFormInvalid,
-  resetForm,
 });
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <div class="flex flex-col items-start gap-2">
+    <div
+      class="flex flex-col items-start gap-2"
+      :inert="disableContactFields ? '' : null"
+    >
       <span class="py-1 text-sm font-medium text-n-slate-12">
-        {{ t('CONTACTS_LAYOUT.CARD.EDIT_DETAILS_FORM.TITLE') }}
+        {{
+          isNewContact
+            ? t('CONTACTS_LAYOUT.HEADER.ACTIONS.CONTACT_CREATION.ADD_CONTACT')
+            : t('CONTACTS_LAYOUT.CARD.EDIT_DETAILS_FORM.TITLE')
+        }}
       </span>
       <div class="grid w-full grid-cols-1 gap-4 sm:grid-cols-2">
         <template v-for="item in editDetailsForm" :key="item.key">
@@ -346,7 +352,11 @@ defineExpose({
         </template>
       </div>
     </div>
-    <div class="flex flex-col items-start gap-2">
+    <slot />
+    <div
+      class="flex flex-col items-start gap-2"
+      :inert="disableContactFields ? '' : null"
+    >
       <span class="py-1 text-sm font-medium text-n-slate-12">
         {{ t('CONTACTS_LAYOUT.CARD.SOCIAL_MEDIA.TITLE') }}
       </span>

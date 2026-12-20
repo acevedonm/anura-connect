@@ -157,6 +157,9 @@
       }
     },
     "SUCCESS_MESSAGE": "Contact saved successfully",
+    "LABELS_ERROR": "Contact saved, but the labels could not be added.",
+    "NOTE_ERROR": "Contact saved, but the note could not be added.",
+    "DETAILS_ERROR": "Contact saved, but the labels and note could not be added.",
     "ERROR_MESSAGE": "There was an error, please try again"
   },
   "NEW_CONVERSATION": {
@@ -315,6 +318,9 @@
           "EMAIL_ADDRESS_DUPLICATE": "This email address is in use for another contact.",
           "PHONE_NUMBER_DUPLICATE": "This phone number is in use for another contact.",
           "SUCCESS_MESSAGE": "Contact saved successfully",
+          "LABELS_ERROR": "Contact created, but the labels could not be saved. Update them and try again.",
+          "NOTE_ERROR": "Contact created, but the note could not be saved. Update it and try again.",
+          "DETAILS_ERROR": "Contact created, but the labels and note could not be saved. Update them and try again.",
           "ERROR_MESSAGE": "Unable to save contact. Please try again later."
         },
         "BLOCK_SUCCESS_MESSAGE": "This contact is blocked successfully",

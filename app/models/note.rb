@@ -14,6 +14,7 @@
 #
 #  index_notes_on_account_id  (account_id)
 #  index_notes_on_contact_id  (contact_id)
+#  index_notes_on_content     (content) USING gin
 #  index_notes_on_user_id     (user_id)
 #
 class Note < ApplicationRecord

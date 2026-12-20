@@ -1,5 +1,6 @@
 import { shallowMount } from '@vue/test-utils';
 import ChatListHeader from '../ChatListHeader.vue';
+import ConversationBasicFilter from '../widgets/conversation/ConversationBasicFilter.vue';
 
 vi.mock('dashboard/composables/useUISettings', async () => {
   const { ref } = await import('vue');
@@ -79,5 +80,18 @@ describe('ChatListHeader', () => {
     expect(wrapper.find('h1').text()).toBe('Conversations');
     expect(wrapper.find('[icon="i-lucide-pen-line"]').exists()).toBe(true);
     expect(wrapper.find('[icon="i-lucide-trash-2"]').exists()).toBe(true);
+  });
+
+  it('only exposes status within a filtered scope when explicitly enabled', () => {
+    const wrapper = mountHeader({ hasAppliedFilters: true });
+    expect(
+      wrapper.findComponent(ConversationBasicFilter).props('showStatusFilter')
+    ).toBe(false);
+
+    return wrapper.setProps({ showFilteredStatus: true }).then(() => {
+      expect(
+        wrapper.findComponent(ConversationBasicFilter).props('showStatusFilter')
+      ).toBe(true);
+    });
   });
 });
